@@ -108,8 +108,9 @@ namespace Highway
         {
             high = Save.HighGraphics;
             QualitySettings.shadows = high ? ShadowQuality.All : ShadowQuality.Disable;
-            QualitySettings.shadowDistance = 60f;
-            QualitySettings.shadowResolution = ShadowResolution.Medium;
+            QualitySettings.shadowDistance = 50f;
+            QualitySettings.shadowResolution = ShadowResolution.High;
+            QualitySettings.realtimeReflectionProbes = true; // off by default on Android: metal looked black
             QualitySettings.shadowCascades = 1;
             QualitySettings.shadowProjection = ShadowProjection.StableFit;
             QualitySettings.antiAliasing = high ? 4 : 0;
@@ -140,7 +141,7 @@ namespace Highway
                     h[i] = (ring == 0 ? 14f : 30f) + Mathf.Sin(a * 3f + ring) * 8f + Mathf.Sin(a * 7f + 2f) * 5f + (float)r.NextDouble() * 6f;
                 }
                 h[n] = h[0];
-                Color col = ring == 0 ? new Color(0.27f, 0.42f, 0.27f, 0.45f) : new Color(0.3f, 0.38f, 0.45f, 0.75f);
+                Color col = ring == 0 ? new Color(0.62f, 0.62f, 0.62f, 0.45f) : new Color(0.7f, 0.72f, 0.75f, 0.75f);
                 for (int i = 0; i < n; i++)
                 {
                     float a0 = i / (float)n * Mathf.PI * 2f, a1 = (i + 1) / (float)n * Mathf.PI * 2f;
@@ -160,8 +161,30 @@ namespace Highway
             hills = go.transform;
         }
 
-        static readonly Color TopDay = Pal.H("3D7CC9"), HorDay = Pal.H("B9D7EE"), TopDusk = Pal.H("2C3E74"), HorDusk = Pal.H("F3A26B");
+        static readonly Color TopDay = Pal.H("2A6BD1"), HorDay = Pal.H("A9D2F5"), TopDusk = Pal.H("2C3E74"), HorDusk = Pal.H("F59A5A");
         static readonly Color TopNight = Pal.H("050A18"), HorNight = Pal.H("16223D"), Rain = Pal.H("6F7C88");
+
+        // biome look: horizon tint, sky-top tint, hill colour, sun warmth
+        struct Look { public Color hor, top, hills; public float warm; }
+        static readonly Look[] Looks =
+        {
+            new Look { hor = Color.white, top = Color.white, hills = Pal.H("4E7A3E"), warm = 0f },                 // countryside
+            new Look { hor = Pal.H("D9DEE3"), top = Pal.H("E3E8EE"), hills = Pal.H("6F7C88"), warm = 0f },        // city
+            new Look { hor = Pal.H("E8F6FF"), top = Pal.H("E8F4FF"), hills = Pal.H("5E8A49"), warm = 0.1f },      // coast
+            new Look { hor = Pal.H("FFE1B8"), top = Pal.H("F2F7FF"), hills = Pal.H("B86A3E"), warm = 0.5f },      // desert
+            new Look { hor = Pal.H("F2F5F8"), top = Pal.H("D7E2EE"), hills = Pal.H("E9EEF3"), warm = -0.2f },     // snow
+        };
+        Look cur = Looks[0];
+        public float tunnel;
+
+        public void SetBiome(Biome b, float dt)
+        {
+            var t = Looks[(int)b];
+            float k = Mathf.Clamp01(dt * 0.6f);
+            cur.hor = Color.Lerp(cur.hor, t.hor, k); cur.top = Color.Lerp(cur.top, t.top, k);
+            cur.hills = Color.Lerp(cur.hills, t.hills, k); cur.warm = Mathf.Lerp(cur.warm, t.warm, k);
+        }
+        public void SnapBiome(Biome b) => cur = Looks[(int)b];
 
         /// <summary>dl: 1 day .. 0 night. rain 0..1.</summary>
         public void SetTime(float dl, float rain)
@@ -171,13 +194,16 @@ namespace Highway
             float rk = rain * 0.75f;
             top = Color.Lerp(top, Rain * Mathf.Lerp(0.25f, 0.85f, dl), rk);
             hor = Color.Lerp(hor, Rain * Mathf.Lerp(0.3f, 1.05f, dl), rk);
+            top *= Color.Lerp(Color.white, cur.top, dl); hor *= Color.Lerp(Color.white, cur.hor, dl);
 
             // the sun sinks toward the horizon at dusk, ahead and to the left of the road
             float elev = Mathf.Lerp(-8f, 48f, dl);
             sun.transform.rotation = Quaternion.Euler(Mathf.Max(elev, 4f), -32f + (1f - dl) * 18f, 0f);
             Color sunCol = Color.Lerp(Pal.H("FF8A4C"), Pal.H("FFF1DC"), Mathf.Clamp01((dl - 0.35f) * 1.6f));
             sun.color = Color.Lerp(sunCol, Pal.H("8EA6FF"), Mathf.Clamp01(0.4f - dl) * 2.5f);
-            sun.intensity = Mathf.Lerp(0.12f, 1.25f, Mathf.Clamp01(dl * 1.3f)) * Mathf.Lerp(1f, 0.45f, rain);
+            if (cur.warm > 0f) sunCol = Color.Lerp(sunCol, Pal.H("FFD49A"), cur.warm * 0.6f);
+            sun.color = Color.Lerp(sun.color, sunCol, 0.5f);
+            sun.intensity = Mathf.Lerp(0.12f, 1.25f, Mathf.Clamp01(dl * 1.3f)) * Mathf.Lerp(1f, 0.45f, rain) * (1f - tunnel * 0.85f);
             sun.shadowStrength = Mathf.Lerp(0.75f, 0.2f, rain) * Mathf.Clamp01(dl * 2f);
 
             if (sky != null)
@@ -195,10 +221,12 @@ namespace Highway
             RenderSettings.fogColor = hor;
             RenderSettings.fogStartDistance = Mathf.Lerp(80f, 25f, rain);
             RenderSettings.fogEndDistance = Mathf.Lerp(190f, 110f, rain);
-            RenderSettings.ambientSkyColor = Color.Lerp(top, hor, 0.4f) * Mathf.Lerp(0.55f, 1.05f, dl);
-            RenderSettings.ambientEquatorColor = hor * Mathf.Lerp(0.45f, 0.85f, dl);
-            RenderSettings.ambientGroundColor = Pal.H("3C4A35") * Mathf.Lerp(0.3f, 0.75f, dl);
-            Shader.SetGlobalFloat("_HW_LightsOn", Mathf.Clamp01((0.55f - dl) * 2.5f));
+            float amb = 1f - tunnel * 0.7f;
+            RenderSettings.ambientSkyColor = Color.Lerp(top, hor, 0.4f) * Mathf.Lerp(0.55f, 1.05f, dl) * amb;
+            RenderSettings.ambientEquatorColor = hor * Mathf.Lerp(0.45f, 0.85f, dl) * amb;
+            RenderSettings.ambientGroundColor = Color.Lerp(Pal.H("3C4A35"), cur.hills, 0.4f) * Mathf.Lerp(0.3f, 0.75f, dl) * amb;
+            Shader.SetGlobalFloat("_HW_LightsOn", Mathf.Max(Mathf.Clamp01((0.55f - dl) * 2.5f), tunnel));
+            far.SetColor("_Tint", cur.hills * 1.6f);
             Shader.SetGlobalFloat("_HW_Light", Mathf.Lerp(0.15f, 1f, dl));
             far.SetColor("_Haze", hor);
             far.SetFloat("_K", Mathf.Lerp(0.55f, 0.9f, rain));
@@ -243,9 +271,9 @@ namespace Highway
             Graphics.Blit(b, c, m, 1);
             m.SetTexture("_Bloom", c);
             m.SetFloat("_BloomAmt", Mathf.Lerp(0.35f, 0.8f, night) + nitro * 0.4f);
-            m.SetFloat("_Exposure", Mathf.Lerp(1.12f, 1.35f, night));
-            m.SetFloat("_Sat", 1.1f + nitro * 0.15f);
-            m.SetFloat("_Contrast", 1.06f);
+            m.SetFloat("_Exposure", Mathf.Lerp(1.0f, 1.25f, night));
+            m.SetFloat("_Sat", 1.22f + nitro * 0.15f);
+            m.SetFloat("_Contrast", 1.1f);
             m.SetFloat("_Vig", 0.55f + nitro * 0.6f);
             m.SetColor("_Tint", Color.Lerp(Color.white, new Color(0.88f, 0.94f, 1.08f), night));
             Graphics.Blit(src, dst, m, 2);

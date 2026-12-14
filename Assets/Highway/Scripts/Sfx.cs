@@ -17,7 +17,7 @@ namespace Highway
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         AudioSource[] pool;
         int next;
-        AudioSource rain, wind, road;
+        AudioSource rain, wind, road, siren;
         EngineSynth engine;
         readonly System.Random rng = new System.Random(11);
 
@@ -37,6 +37,7 @@ namespace Highway
             rain = Loop("rain", 0f);
             wind = Loop("wind", 0f);
             road = Loop("road", 0f);
+            siren = Loop("sirenloop", 0f);
 
             var eg = new GameObject("Engine");
             eg.transform.SetParent(transform, false);
@@ -73,6 +74,9 @@ namespace Highway
             s.pitch = pitch;
             s.Play();
         }
+
+        public void Siren(float vol) { siren.volume = Mathf.MoveTowards(siren.volume, vol * 0.45f, Time.deltaTime * 2f); }
+        public void SetEngine(Engine e) { if (engine != null) engine.Configure(e); }
 
         /// <summary>Engine, road, wind and rain. speed in m/s.</summary>
         public void Drive(bool running, float speed, bool nitro, float rainK, float dt)
@@ -266,6 +270,24 @@ namespace Highway
                 return whine + burst + boom;
             }, 0.25f);
 
+            // emergency siren: a wail sweeping up and down, square-ish and band-limited
+            Make("sirenloop", 4f, (t, k) =>
+            {
+                float f = 650f + 450f * (0.5f - 0.5f * Mathf.Cos(t * TAU * 0.5f));
+                float ph = t * f;
+                float s = 0f;
+                for (int h = 1; h <= 7; h += 2) s += Mathf.Sin(ph * h * TAU) / h;
+                return s * 0.22f;
+            }, 0.3f);
+            Make("siren", 0.7f, (t, k) =>
+            {
+                // two quick "whoop" chirps
+                float f = 500f + 900f * Mathf.Repeat(t * 3f, 1f);
+                float s = 0f;
+                for (int h = 1; h <= 5; h += 2) s += Mathf.Sin(t * f * h * TAU) / h;
+                return s * Env(k, 0.02f, 0.8f) * 0.3f;
+            }, 0.3f);
+
             Make("click", 0.07f, (t, k) => (Mathf.Sin(t * 1600f * TAU) * 0.6f + Mathf.Sin(t * 3200f * TAU) * 0.2f) * Mathf.Exp(-t * 70f) * 0.5f);
 
             float sp = 0f;
@@ -313,6 +335,23 @@ namespace Highway
         static readonly float[] Ratio = { 0f, 3.4f, 2.2f, 1.6f, 1.25f, 1.0f, 0.84f };
         const float FinalDrive = 3.6f, WheelR = 0.33f;
 
+        // engine character
+        volatile float cyl = 4f, exhaustMul = 2.2f, intakeHz = 520f, rough = 0.12f, idle = 900f, redline = 5800f, uneven, whine;
+        bool electric;
+
+        public void Configure(Engine e)
+        {
+            electric = e == Engine.Electric;
+            switch (e)
+            {
+                case Engine.V8: cyl = 8f; exhaustMul = 1.2f; intakeHz = 380f; rough = 0.18f; idle = 750f; redline = 5600f; uneven = 0.35f; break;
+                case Engine.Diesel: cyl = 4f; exhaustMul = 1.6f; intakeHz = 300f; rough = 0.35f; idle = 750f; redline = 4200f; uneven = 0.1f; break;
+                case Engine.Sports: cyl = 6f; exhaustMul = 2.6f; intakeHz = 900f; rough = 0.1f; idle = 1000f; redline = 7800f; uneven = 0.05f; break;
+                case Engine.Electric: cyl = 1f; exhaustMul = 1f; intakeHz = 0f; rough = 0.02f; idle = 0f; redline = 12000f; uneven = 0f; break;
+                default: cyl = 4f; exhaustMul = 2.2f; intakeHz = 520f; rough = 0.12f; idle = 900f; redline = 5800f; uneven = 0f; break;
+            }
+        }
+
         void Awake() { sr = AudioSettings.outputSampleRate; }
 
         public void SetState(bool on, float speed, bool nitro, float throttle)
@@ -320,17 +359,20 @@ namespace Highway
             // pick the gear like an automatic: shift up near 5800 rpm, down below 2200
             float wheelRpm = speed / (2f * Mathf.PI * WheelR) * 60f;
             float r = wheelRpm * Ratio[gear] * FinalDrive;
-            if (r > 5800f && gear < 6) { gear++; shiftT = 0.18f; }
-            else if (r < 2200f && gear > 1) gear--;
+            if (electric) { gear = 1; targetRpm = wheelRpm * 9f; targetLoad = throttle; targetVol = on ? 0.5f : 0f; return; }
+            if (r > redline && gear < 6) { gear++; shiftT = 0.18f; }
+            else if (r < redline * 0.38f && gear > 1) gear--;
             r = wheelRpm * Ratio[gear] * FinalDrive;
             if (shiftT > 0f) { shiftT -= Time.deltaTime; r *= 0.88f; }
-            targetRpm = Mathf.Clamp(Mathf.Max(r, 900f), 900f, 7200f) * (nitro ? 1.06f : 1f);
+            targetRpm = Mathf.Clamp(Mathf.Max(r, idle), idle, redline * 1.25f) * (nitro ? 1.06f : 1f);
             targetLoad = shiftT > 0f ? 0.1f : Mathf.Clamp01(throttle * (nitro ? 1f : 0.75f));
             targetVol = on ? 0.55f : 0f;
             if (speed < 0.5f) gear = 1;
         }
 
         float Rand() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 8388608f - 1f; }
+
+        float ePhase, ePhase2, cycle;
 
         void OnAudioFilterRead(float[] data, int channels)
         {
@@ -341,18 +383,30 @@ namespace Highway
                 rpm += (tr - rpm) * 0.0009f;
                 load += (tl - load) * 0.0006f;
                 vol += (tv - vol) * 0.0003f;
-                float fire = rpm / 30f;            // firing frequency (4 cylinders, 4-stroke)
-                phase += fire * dt;
-                if (phase >= 1f) phase -= 1f;
-                // combustion pulse: sharp attack, quick decay, slight cycle-to-cycle variation
-                float pulse = Mathf.Exp(-phase * 9f) * (1f + Rand() * 0.06f);
-                lpN += (Rand() - lpN) * 0.25f;
-                float exc = pulse + lpN * (0.12f + load * 0.25f);
-
-                // exhaust resonance ~ 2.2x firing, intake ~ 650 Hz bandpasses (RBJ biquads, recomputed cheaply)
-                float y1 = BP(exc, fire * 2.2f + 60f, 3.5f, ref b1x1, ref b1x2, ref b1y1, ref b1y2);
-                float y2 = BP(exc, 520f + rpm * 0.08f, 5f, ref b2x1, ref b2x2, ref b2y1, ref b2y2);
-                float s = y1 * (0.9f + load * 0.4f) + y2 * (0.25f + load * 0.5f) + pulse * 0.12f;
+                float s;
+                if (electric)
+                {
+                    // inverter whine: two tones tied to motor speed, plus a soft hum
+                    float f1 = 80f + rpm * 0.12f, f2 = f1 * 2.5f;
+                    ePhase += f1 * dt; ePhase2 += f2 * dt;
+                    if (ePhase > 1f) ePhase -= 1f; if (ePhase2 > 1f) ePhase2 -= 1f;
+                    lpN += (Rand() - lpN) * 0.05f;
+                    s = Mathf.Sin(ePhase * 6.2831853f) * 0.25f + Mathf.Sin(ePhase2 * 6.2831853f) * 0.12f * (0.5f + load) + lpN * 0.2f;
+                }
+                else
+                {
+                    float fire = rpm / 120f * cyl;             // firing frequency for a 4-stroke engine
+                    phase += fire * dt;
+                    if (phase >= 1f) { phase -= 1f; cycle = (cycle + 1f) % cyl; }
+                    // V8 burble: alternate firings are uneven in strength
+                    float amp = 1f + (cycle % 2f < 1f ? uneven : -uneven) + Rand() * 0.06f;
+                    float pulse = Mathf.Exp(-phase * 9f) * amp;
+                    lpN += (Rand() - lpN) * 0.25f;
+                    float exc = pulse + lpN * (rough + load * 0.25f);
+                    float y1 = BP(exc, fire * exhaustMul + 60f, 3.5f, ref b1x1, ref b1x2, ref b1y1, ref b1y2);
+                    float y2 = BP(exc, intakeHz + rpm * 0.08f, 5f, ref b2x1, ref b2x2, ref b2y1, ref b2y2);
+                    s = y1 * (0.9f + load * 0.4f) + y2 * (0.25f + load * 0.5f) + pulse * 0.12f;
+                }
                 s = s / (1f + Mathf.Abs(s) * 0.6f); // gentle saturation
                 s *= vol;
                 for (int c = 0; c < channels; c++) data[i + c] += s;

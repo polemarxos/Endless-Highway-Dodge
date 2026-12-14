@@ -26,10 +26,11 @@ Shader "Hidden/Highway/Post"
         return half4(c * k, 1);
     }
     half4 fragBlur (v2f_img i) : SV_Target { return half4(Tap4(i.uv, 1.5), 1); }
+    // filmic shoulder that keeps colour: linear up to ~0.7, then rolls off toward 1
     half3 ACES (half3 x)
     {
-        const half a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
-        return saturate((x * (a * x + b)) / (x * (c * x + d) + e));
+        half3 s = saturate((x - 0.7) / 1.3);
+        return lerp(x, 0.7 + 0.3 * (1.0 - (1.0 - s) * (1.0 - s)), step(0.7, x));
     }
     half4 fragComp (v2f_img i) : SV_Target
     {

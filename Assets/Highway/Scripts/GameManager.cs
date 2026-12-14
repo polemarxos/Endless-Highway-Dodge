@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Highway
 {
-    public enum Screen2 { Title, Garage, Missions, Settings, Run, Pause, Over }
+    public enum Screen2 { Title, Garage, Missions, Settings, Run, Pause, Over, Ghosts, Awards }
 
     /// <summary>Run flow: driving, traffic, pickups, power-ups, near misses, fuel, crashes, day/night and rain.</summary>
     public partial class GameManager : MonoBehaviour
@@ -35,14 +35,15 @@ namespace Highway
         float comboT, shieldT, magnetT, nitroT, graceT, rowT, crashT, coastT;
         float nextCoins, nextFuel, nextPower, lastFuelAt, bestStretch;
         float nightM, rainM;
-        bool toughUsed, crashed, outOfFuel;
+        int savesUsed; bool crashed, outOfFuel;
         public string endReason = "";
         float mTick;
         int repFuel, repPower, repOver, repCoins; float repNight, repRain;
         bool newBest;
 
         // ---------- weather / time of day ----------
-        public float daylight = 1f, rainK;
+        public float daylight = 1f, rainK, tunnelK;
+        public bool snowing;
         bool raining; float rainUntil, nextRainCheck = 1400f;
         bool nightOn;
 
@@ -52,9 +53,11 @@ namespace Highway
 
         class Car
         {
-            public Transform t; public int type; public Vector2 half; public int lane;
-            public bool threat, passedMid, overtaken, flying;
-            public Vector3 vel, spin; public GameObject glow;
+            public Transform t; public int type; public Vector2 half; public int lane, laneTo = -1;
+            public bool threat, passedMid, overtaken, flying, cone, decor, emergency, gaveWay;
+            public float laneT, signalT, brakeT, spd = TrafficSpeed, blockT, thinkT;
+            public Vector3 vel, spin; public GameObject glow, brake, indL, indR;
+            public bool Changing => laneTo >= 0;
         }
         class Pick { public Transform t; public int kind; }
         const int PCoin = 0, PFuel = 1, PShield = 2, PMagnet = 3, PNitro = 4;
@@ -173,6 +176,11 @@ namespace Highway
         }
 
         public const int PlayerLayer = 8;
+        float yaw, lastSpeed;
+        CarDef CurCar => Cars.All[RunCar];
+        /// <summary>The car being driven (the selected one, or the showroom car during a test drive).</summary>
+        public static int RunCar;
+        public bool testDrive;
         readonly Transform[] wheels = new Transform[4];
         GameObject cockpit; Transform steering; Light headlight;
         Vector3 eyePos; float wheelR = 0.34f, wheelSpin;
@@ -199,32 +207,72 @@ namespace Highway
             cockpit.SetActive(fp);
         }
 
-        public void RefreshPlayerCar()
+        GameObject underglow; TextMesh plate;
+
+        /// <summary>Rebuilds the player's car (or another car for the showroom) with its paint and looks.</summary>
+        public void RefreshPlayerCar(int c = -1)
         {
-            int c = Save.Car;
+            if (c < 0) c = screen == Screen2.Run && testDrive ? RunCar : Save.Car;
+            var def = Cars.All[c];
+            var cu = Looks.Custom(c);
+            if (Sfx.I != null) Sfx.I.SetEngine(def.engine);
             var mb = new MB();
-            CarArt.Build(mb, Cars.All[c].body, Save.PaintColor(c), false);
+            CarArt.Build(mb, def.body, Save.PaintColor(c), false, cu);
             playerMF.sharedMesh = mb.Build("player");
-            BuildWheels(Cars.All[c].body);
+            baseVerts = null; damage = 0;
+            BuildWheels(def.body, cu);
             var cb = new MB();
-            CarArt.Cockpit(cb, Cars.All[c].body, Save.PaintColor(c), out eyePos, out var wp);
+            CarArt.Cockpit(cb, def.body, Save.PaintColor(c), out eyePos, out var wp);
             cockpit.GetComponent<MeshFilter>().sharedMesh = cb.Build("cockpit");
             steering.localPosition = wp;
-            steering.localRotation = Quaternion.Euler(-22f, 0, 0);
+            steering.localRotation = Quaternion.Euler(-24f, 0, 0);
             var gb = new MB();
-            CarArt.Glows(gb, Cars.All[c].body, true);
+            CarArt.Glows(gb, def.body, true);
             playerGlow.GetComponent<MeshFilter>().sharedMesh = gb.Build("playerglow");
-            pHalf = CarArt.HalfSize(Cars.All[c].body);
+            pHalf = CarArt.HalfSize(def.body);
+
+            // underglow
+            if (underglow == null)
+            {
+                underglow = new GameObject("Underglow");
+                underglow.transform.SetParent(player.transform, false);
+                underglow.AddComponent<MeshFilter>();
+                underglow.AddComponent<MeshRenderer>().sharedMaterial = World.GlowMat;
+                underglow.layer = PlayerLayer;
+            }
+            Color gc = Looks.Glow(c);
+            underglow.SetActive(gc.a > 0f);
+            if (gc.a > 0f) underglow.GetComponent<MeshFilter>().sharedMesh = CarArt.Underglow(def.body, gc);
+
+            // number plate text
+            if (plate == null)
+            {
+                var pg = new GameObject("Plate");
+                pg.transform.SetParent(player.transform, false);
+                pg.layer = PlayerLayer;
+                plate = pg.AddComponent<TextMesh>();
+                var f = Resources.Load<Font>("Fonts/Rajdhani-Bold");
+                if (f != null) { plate.font = f; pg.GetComponent<MeshRenderer>().sharedMaterial = f.material; }
+                plate.anchor = TextAnchor.MiddleCenter;
+                plate.alignment = TextAlignment.Center;
+                plate.fontSize = 64;
+                plate.characterSize = 0.012f;
+                plate.color = new Color(0.08f, 0.08f, 0.1f);
+            }
+            plate.text = Looks.Plate;
+            var spec = CarArt.SpecFor(def.body);
+            plate.transform.localPosition = new Vector3(0, spec.clear + 0.3f, -spec.L * 0.5f - 0.025f);
+            plate.transform.localRotation = Quaternion.identity; // TextMesh reads correctly from behind (camera looking +Z)
         }
 
-        void BuildWheels(int body)
+        void BuildWheels(int body, CarArt.Custom cu = null)
         {
             var ws = CarArt.Wheels(body);
             wheelR = ws.r;
             for (int sd = -1; sd <= 1; sd += 2)
             {
                 var mb = new MB();
-                CarArt.Wheel(mb, Matrix4x4.identity, ws.r, ws.w, sd);
+                CarArt.Wheel(mb, Matrix4x4.identity, ws.r, ws.w, sd, cu != null ? cu.rim : 0, cu != null ? cu.rimColor : 0);
                 var mesh = mb.Build("wheel");
                 for (int k = 0; k < 2; k++)
                 {
@@ -310,11 +358,22 @@ namespace Highway
 
         // ---------- run control ----------
 
-        public void StartRun()
+        public void StartRun(bool test = false, Ghost race = null)
         {
             ClearRun();
-            RefreshPlayerCar();
+            testDrive = test;
+            RunCar = test && previewCar >= 0 ? previewCar : race != null ? Save.Car : Save.Car;
             screen = Screen2.Run;
+            RefreshPlayerCar(RunCar);
+            ClearDamage();
+            runSeed = race != null ? race.seed : UnityEngine.Random.Range(1, 1000000);
+            UnityEngine.Random.InitState(runSeed);
+            world.ResetRoad(runSeed);
+            Visuals.I.SnapBiome(Biome.Country);
+            ResetEvents();
+            GhostStart(race);
+            if (test) { Stats.Add("testdrive"); ShowEvent("TEST DRIVE: " + CurCar.name.ToUpper(), 3f); }
+            else if (race != null) ShowEvent("GHOST RACE vs " + race.name.ToUpper() + "  (" + race.dist.ToString("N0") + " m)", 3.5f);
             speed = StartSpeed; dist = 0f;
             tank = Upgrades.TankSize; fuel = tank;
             coinsRun = 0f; nearMisses = overtakes = fuelCans = powerUsed = combo = 0;
@@ -322,13 +381,13 @@ namespace Highway
             rowT = 1.2f; crashT = 0f; coastT = 0f;
             nextCoins = 60f; nextFuel = Upgrades.FuelGap * 0.8f; nextPower = 450f + Random.value * 300f;
             lastFuelAt = 0f; bestStretch = 0f; nightM = rainM = 0f;
-            toughUsed = crashed = outOfFuel = false; endReason = "";
-            targetLane = 1; px = 0f; pvx = 0f; tiltZ = 0f; spinY = 0f; freeMask = 7; lastRow.Clear();
+            savesUsed = 0; crashed = outOfFuel = false; endReason = "";
+            targetLane = 1; px = 0f; pvx = 0f; tiltZ = 0f; spinY = 0f; yaw = 0f; lastSpeed = StartSpeed; freeMask = 7; lastRow.Clear();
             raining = false; rainK = 0f; nextRainCheck = 1400f + Random.value * 600f;
             repFuel = repPower = repOver = repCoins = 0; repNight = repRain = 0f; mTick = 0f;
             newBest = false;
             Missions.StartRun();
-            tutorialT = Save.Tutorial ? 0f : 7f;
+            tutorialT = Save.Tutorial || test ? 0f : 7f;
             Save.Tutorial = true;
             Sfx.I.Play("click");
         }
@@ -340,12 +399,25 @@ namespace Highway
             foreach (var p in picks) { p.t.gameObject.SetActive(false); pickPool.Add(p); }
             picks.Clear();
             popups.Clear();
+            if (ghostCar != null) ghostCar.SetActive(false);
+            emergencyCar = null;
             player.transform.rotation = Quaternion.identity;
             player.transform.position = Vector3.zero;
         }
 
         void EndRun()
         {
+            GhostEnd();
+            Sfx.I.Siren(0f);
+            if (testDrive)
+            {
+                // back to the showroom: nothing counts
+                testDrive = false;
+                ClearRun();
+                screen = Screen2.Garage; garageTab = 1;
+                RefreshPlayerCar(previewCar >= 0 ? previewCar : Save.Car);
+                return;
+            }
             screen = Screen2.Over;
             TrackMissions();
             earned = Mathf.FloorToInt(coinsRun);
@@ -353,6 +425,15 @@ namespace Highway
             if ((int)dist > Save.Best) { Save.Best = (int)dist; newBest = true; }
             Save.Runs++;
             Save.TotalMeters += (int)dist;
+            // lifetime stats (achievements check themselves)
+            Stats.Max("best", (int)dist); Stats.Add("km", (int)dist);
+            Stats.Max("near_run", nearMisses); Stats.Add("near", nearMisses);
+            Stats.Add("coins", earned); Stats.Add("fuel", fuelCans); Stats.Add("power", powerUsed);
+            Stats.Add("smash", runSmashes); Stats.Add("shieldsave", runShieldSaves); Stats.Add("overtake", overtakes);
+            Stats.Add("night_m", (int)nightM); Stats.Add("rain_m", (int)rainM); Stats.Add("tunnels", runTunnels);
+            Stats.Add("gaveway", runGaveWay); Stats.Add("roadworks", runRoadworks); Stats.Add("honks", runHonks);
+            Stats.Add("cockpit_m", (int)cockpitM);
+            Achievements.CheckAll();
             PlayerPrefs.Save();
         }
         public int earned;
@@ -362,7 +443,8 @@ namespace Highway
         {
             ClearRun();
             screen = Screen2.Title;
-            RefreshPlayerCar();
+            RefreshPlayerCar(Save.Car);
+            ClearDamage();
         }
 
         // ---------- update ----------
@@ -372,6 +454,8 @@ namespace Highway
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (Input.GetKeyDown(KeyCode.Escape)) OnBack();
 
+            NetTick();
+            if (screen != Screen2.Run) Sfx.I.Siren(0f);
             if (screen == Screen2.Run) RunUpdate(dt);
             else if (screen != Screen2.Pause && screen != Screen2.Over) MenuUpdate(dt);
             else if (screen == Screen2.Over) { world.Scroll(0f); }
@@ -387,7 +471,8 @@ namespace Highway
             {
                 case Screen2.Run: if (!crashed) screen = Screen2.Pause; break;
                 case Screen2.Pause: screen = Screen2.Run; break;
-                case Screen2.Garage: case Screen2.Missions: case Screen2.Settings: screen = Screen2.Title; break;
+                case Screen2.Garage: BackFromGarage(); break;
+                case Screen2.Missions: case Screen2.Settings: case Screen2.Ghosts: case Screen2.Awards: screen = Screen2.Title; break;
                 case Screen2.Over: GoTitle(); break;
                 case Screen2.Title: Application.Quit(); break;
             }
@@ -413,20 +498,23 @@ namespace Highway
             SpinWheels(16f * dt, 0f);
             rainK = Mathf.MoveTowards(rainK, 0f, dt * 0.3f);
             world.SetWet(rainK);
+            tunnelK = Mathf.MoveTowards(tunnelK, world.TunnelK(0f), dt * 2.5f);
+            Visuals.I.tunnel = tunnelK;
+            Visuals.I.SetBiome(world.BiomeAt(0f), dt);
             ApplyTimeOfDay(1f, false);
 
             float a = menuScroll * 0.18f;
             Vector3 target = new Vector3(0, 1.0f, 0.4f);
             Vector3 pos;
             if (screen == Screen2.Garage)
-                pos = target + new Vector3(Mathf.Sin(a * 1.6f) * 7.4f, 2.4f, Mathf.Cos(a * 1.6f) * 7.4f);
+                pos = target + new Vector3(Mathf.Sin(a * 1.4f) * 13f, 3.6f, Mathf.Cos(a * 1.4f) * 13f);
             else
                 pos = target + new Vector3(Mathf.Sin(a) * 4.5f + 3.5f, 2.6f, 8.5f + Mathf.Cos(a) * 1.5f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, dt * 2.5f);
             // look below the car in the garage so it sits in the top half, above the panel
-            Vector3 lookAt = screen == Screen2.Garage ? target + Vector3.down * 2.1f : target + Vector3.up * 1.4f;
+            Vector3 lookAt = screen == Screen2.Garage ? target + Vector3.down * 3.6f : target + Vector3.up * 1.4f;
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(lookAt - cam.transform.position), dt * 4f);
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, screen == Screen2.Garage ? 50f : 55f, dt * 3f);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, screen == Screen2.Garage ? 48f : 55f, dt * 3f);
             cam.nearClipPlane = 0.3f;
         }
 
@@ -448,9 +536,10 @@ namespace Highway
             dist += move;
             world.Scroll(move);
 
-            if (!crashed && !outOfFuel && nitroT <= 0f)
+            if (testDrive && runTime > 40f && !crashed) { EndRun(); return; }
+            if (!crashed && !outOfFuel && nitroT <= 0f && !testDrive)
             {
-                float perM = (0.085f + speed * 0.0011f) * (Cars.All[Save.Car].perk == Perk.Frugal ? 0.7f : 1f);
+                float perM = (0.085f + speed * 0.0011f) * CurCar.fuelUse;
                 fuel -= perM * move;
                 if (fuel <= 0f)
                 {
@@ -470,27 +559,24 @@ namespace Highway
             if (comboT > 0f) { comboT -= dt; if (comboT <= 0f) combo = 0; }
 
             // ----- player lateral motion -----
+            // Lane change as a damped spring: the car eases out, swings across and settles. Dry road is
+            // critically damped; on a wet road the damping drops, so it slides a little past the lane.
             float tx = World.LaneX(targetLane);
-            float laneSpeed = Upgrades.LaneSpeed * (Cars.All[Save.Car].perk == Perk.Agile ? 1.3f : 1f);
-            float prevX = px;
-            if (rainK > 0.5f)
-            {
-                // wet road: springy, slight slide past the lane
-                float k = laneSpeed * laneSpeed * 0.9f;
-                pvx += (tx - px) * k * dt;
-                pvx *= Mathf.Exp(-dt * laneSpeed * 0.85f);
-                px += pvx * dt;
-            }
-            else
-            {
-                px = Mathf.MoveTowards(px, tx, laneSpeed * dt);
-                pvx = (px - prevX) / Mathf.Max(dt, 0.0001f);
-            }
+            float w = Upgrades.SteerRate * CurCar.handling;
+            float zeta = Mathf.Lerp(1f, 0.6f, rainK);
+            float ax = (tx - px) * w * w - 2f * zeta * w * pvx;
+            ax = Mathf.Clamp(ax, -90f, 90f);
+            pvx += ax * dt;
+            px += pvx * dt;
             if (!crashed)
             {
-                tiltZ = Mathf.Lerp(tiltZ, -pvx * 0.9f, dt * 10f);
+                // heading follows the sideways speed; the body leans away from the turn
+                float yawT = Mathf.Clamp(Mathf.Atan2(pvx, Mathf.Max(speed, 8f)) * Mathf.Rad2Deg, -12f, 12f);
+                yaw = Mathf.Lerp(yaw, yawT, dt * 14f);
+                tiltZ = Mathf.Lerp(tiltZ, Mathf.Clamp(-ax * 0.045f, -5f, 5f), dt * 8f);
+                float pitch = Mathf.Lerp(0f, -0.6f, Mathf.Clamp01((speed - lastSpeed) / Mathf.Max(dt, 0.001f) / 20f));
                 player.transform.position = new Vector3(px, 0, 0);
-                player.transform.rotation = Quaternion.Euler(0, pvx * 1.8f, tiltZ);
+                player.transform.rotation = Quaternion.Euler(pitch, yaw, tiltZ);
             }
             else
             {
@@ -500,7 +586,8 @@ namespace Highway
                 if (crashT > 1.4f) EndRun();
             }
 
-            SpinWheels(move, -pvx * 2.5f);
+            SpinWheels(move, yaw * 1.6f);
+            lastSpeed = speed;
             ApplyView(FirstPerson && !crashed);
             headlight.enabled = nightOn;
             var pf = cam.GetComponent<PostFX>();
@@ -523,10 +610,12 @@ namespace Highway
             UpdateCars(dt);
             UpdatePicks(dt);
             UpdateWeather(dt);
+            UpdateEvents(dt);
+            GhostUpdate(dt);
             UpdateCamera(dt);
 
             mTick += dt;
-            if (mTick > 1f) { mTick = 0f; TrackMissions(); }
+            if (mTick > 1f && !testDrive) { mTick = 0f; TrackMissions(); }
         }
 
         // ---------- input ----------
@@ -591,6 +680,14 @@ namespace Highway
             float pEmpty = Mathf.Lerp(0.18f, 0.06f, d), pDouble = Mathf.Lerp(0.22f, 0.55f, d);
             int free;
             lastRow.Clear();
+            // roadworks: the closed lane takes no traffic, and no two-car rows (they would block the rest)
+            int closed = ClosedLaneAt(dist + SpawnZ);
+            if (closed >= 0)
+            {
+                freeMask &= ~(1 << closed);
+                if (freeMask == 0) freeMask = 7 & ~(1 << closed);
+                if (r >= pEmpty) r = pEmpty + pDouble + 0.01f; // single cars only
+            }
             if (r < pEmpty)
             {
                 free = PickLane(freeMask);
@@ -612,10 +709,20 @@ namespace Highway
             else
             {
                 int carLane = Random.Range(0, 3);
+                if (closed >= 0)
+                {
+                    // put the car in an open lane, and only if the other open lane can be reached
+                    int open = 7 & ~(1 << closed);
+                    carLane = PickLane(open);
+                    int other = open & ~(1 << carLane);
+                    if (other == 0) { free = PickLane(open); goto pickups; }
+                }
                 SpawnCar(carLane, SpawnZ);
                 freeMask = 7 & ~(1 << carLane);
+                if (closed >= 0) freeMask &= ~(1 << closed);
                 free = PickLane(freeMask);
             }
+            pickups:
 
             // pickups go in an open lane, a little behind the row
             float pz = SpawnZ - 6f;
@@ -647,10 +754,10 @@ namespace Highway
             return 1;
         }
 
-        void SpawnCar(int l, float z)
+        void SpawnCar(int l, float z, int forceType = -1)
         {
-            int type = CarArt.TrafficTypes[Random.Range(0, CarArt.TrafficTypes.Length)];
-            if (Difficulty < 0.08f && (type == CarArt.Bus || type == CarArt.Truck)) type = CarArt.Sedan;
+            int type = forceType >= 0 ? forceType : CarArt.TrafficTypes[Random.Range(0, CarArt.TrafficTypes.Length)];
+            if (forceType < 0 && Difficulty < 0.08f && (type == CarArt.Bus || type == CarArt.Truck || type == CarArt.Tanker)) type = CarArt.Sedan;
             Car c;
             if (carPool.Count > 0) { c = carPool[carPool.Count - 1]; carPool.RemoveAt(carPool.Count - 1); }
             else
@@ -658,27 +765,24 @@ namespace Highway
                 var go = new GameObject("Car");
                 go.AddComponent<MeshFilter>();
                 go.AddComponent<MeshRenderer>().sharedMaterial = World.Mat;
-                var g = new GameObject("Glow");
-                g.transform.SetParent(go.transform, false);
-                g.AddComponent<MeshFilter>();
-                g.AddComponent<MeshRenderer>().sharedMaterial = World.GlowMat;
-                c = new Car { t = go.transform, glow = g };
+                c = new Car { t = go.transform, glow = Child(go, "Glow"), brake = Child(go, "Brake"), indL = Child(go, "IndL"), indR = Child(go, "IndR") };
             }
-            c.type = type; c.lane = l; c.half = CarArt.HalfSize(type);
-            c.threat = c.passedMid = c.overtaken = c.flying = false;
+            ResetCar(c, type, l);
             c.t.GetComponent<MeshFilter>().sharedMesh = CarMesh(type, Random.Range(0, TrafficPaints.Length), out var glow);
             c.glow.GetComponent<MeshFilter>().sharedMesh = glow;
             c.glow.SetActive(nightOn);
+            c.brake.GetComponent<MeshFilter>().sharedMesh = BrakeMesh(type);
+            c.indL.GetComponent<MeshFilter>().sharedMesh = IndicatorMesh(type, -1);
+            c.indR.GetComponent<MeshFilter>().sharedMesh = IndicatorMesh(type, 1);
             c.t.position = new Vector3(World.LaneX(l), 0, z + c.half.x);
             c.t.rotation = Quaternion.identity;
             c.t.gameObject.SetActive(true);
             cars.Add(c);
-            lastRow.Add(c);
+            if (forceType < 0) lastRow.Add(c);
         }
 
         void UpdateCars(float dt)
         {
-            float rel = speed - TrafficSpeed;
             for (int i = cars.Count - 1; i >= 0; i--)
             {
                 var c = cars[i];
@@ -690,12 +794,22 @@ namespace Highway
                     if (c.t.position.y < -6f || c.t.position.z < -30f) Despawn(i);
                     continue;
                 }
-                c.t.position += Vector3.back * rel * dt;
-                float z = c.t.position.z;
-                if (z < -25f || z > SpawnZ + 60f) { Despawn(i); continue; }
-                if (crashed) continue;
+                if (!crashed && !c.cone && !c.decor) TrafficAI(c, dt);
+                float rel = speed - c.spd;
+                var pos = c.t.position + Vector3.back * rel * dt;
+                if (c.Changing)
+                {
+                    float k = Mathf.SmoothStep(0f, 1f, c.laneT);
+                    pos.x = Mathf.Lerp(World.LaneX(c.lane), World.LaneX(c.laneTo), k);
+                    float yawC = Mathf.Sin(c.laneT * Mathf.PI) * 7f * Mathf.Sign(c.laneTo - c.lane);
+                    c.t.rotation = Quaternion.Euler(0, yawC, 0);
+                }
+                c.t.position = pos;
+                float z = pos.z;
+                if (z < -45f || (!c.cone && !c.decor && z > SpawnZ + 80f)) { Despawn(i); continue; }
+                if (crashed || c.decor) continue;
 
-                float dx = Mathf.Abs(c.t.position.x - px);
+                float dx = Mathf.Abs(pos.x - px);
                 float gap = z - c.half.x - pHalf.x;
                 // collision
                 if (dx < c.half.y + pHalf.y - 0.12f && Mathf.Abs(z) < c.half.x + pHalf.x - 0.2f)
@@ -703,6 +817,7 @@ namespace Highway
                     Hit(c);
                     continue;
                 }
+                if (c.cone || c.emergency) continue;
                 // threat: the car was right in front of you, closing fast
                 if (dx < 1.6f && gap > 0f && gap < rel * 0.45f + 2f) c.threat = true;
                 if (!c.passedMid && z < 0f)
@@ -729,6 +844,7 @@ namespace Highway
                 if (graceT > 0f && nitroT <= 0f) return;
                 Smash(c, true);
                 coinsRun += 3 * CoinMul;
+                if (nitroT > 0f) runSmashes++;
                 Popup(c.t.position + Vector3.up * 2f, "SMASH +" + Mathf.RoundToInt(3 * CoinMul), Pal.H("4FC3F7"));
                 return;
             }
@@ -736,19 +852,24 @@ namespace Highway
             {
                 shieldT = 0f; graceT = 1.2f;
                 Smash(c, false);
+                runShieldSaves++;
+                Damage(c.t.position);
                 Sfx.I.Play("shield");
                 Popup(player.transform.position + Vector3.up * 2.5f, "SHIELD SAVED YOU", Pal.H("64B5F6"));
                 return;
             }
-            if (Cars.All[Save.Car].perk == Perk.Tough && !toughUsed)
+            if (savesUsed < CurCar.saves)
             {
-                toughUsed = true; graceT = 1.5f;
+                savesUsed++; graceT = 1.5f;
                 Smash(c, false);
+                Damage(c.t.position);
                 Popup(player.transform.position + Vector3.up * 2.5f, "TOUGH AS NAILS", Pal.H("FFB74D"));
                 return;
             }
+            if (testDrive) { graceT = 1.5f; Smash(c, false); Damage(c.t.position); Toast("Test drive: crashes don't count"); return; }
             crashed = true; crashT = 0f;
-            endReason = "Crashed";
+            endReason = c.cone ? "Hit the roadworks" : c.emergency ? "Hit an emergency vehicle" : "Crashed";
+            Damage(c.t.position); Damage(c.t.position);
             shake = 0.9f;
             Smash(c, false);
             Sfx.I.Play("crash");
@@ -761,20 +882,22 @@ namespace Highway
         {
             c.flying = true;
             float side = c.t.position.x >= px ? 1f : -1f;
-            c.vel = new Vector3(side * Random.Range(5f, 9f), Random.Range(7f, hard ? 13f : 9f), speed + Random.Range(4f, 12f));
+            float mass = c.cone ? 0.4f : (c.type == CarArt.Truck || c.type == CarArt.Tanker || c.type == CarArt.Bus) ? 0.45f : 1f;
+            c.vel = new Vector3(side * Random.Range(5f, 9f), Random.Range(7f, hard ? 13f : 9f) * mass, (speed + Random.Range(4f, 12f)) * (c.cone ? 0.6f : 1f));
+            c.brake.SetActive(false); c.indL.SetActive(false); c.indR.SetActive(false);
             c.spin = new Vector3(Random.Range(-300f, 300f), Random.Range(-400f, 400f), Random.Range(-500f, 500f));
             shake = Mathf.Max(shake, hard ? 0.35f : 0.6f);
             if (hard) Sfx.I.Play("crash", 0.6f, 1.3f);
             else Sfx.I.Play("crash", 0.8f, 1.1f);
         }
 
-        float CoinMul => Cars.All[Save.Car].perk == Perk.Coins ? 1.25f : 1f;
+        float CoinMul => testDrive ? 0f : CurCar.coinMul;
 
         void NearMiss(Car c)
         {
             nearMisses++;
             combo++; comboT = 4f;
-            int v = Mathf.Min(1 + combo / 3, 5) * (Cars.All[Save.Car].perk == Perk.Agile ? 2 : 1);
+            int v = Mathf.RoundToInt(Mathf.Min(1 + combo / 3, 5) * CurCar.nearMul);
             coinsRun += v * CoinMul;
             string txt = combo >= 3 ? "CLOSE! x" + combo : "CLOSE!";
             Popup(new Vector3((c.t.position.x + px) * 0.5f, 2.6f, 2f), txt + "  +" + Mathf.RoundToInt(v * CoinMul), Pal.H("FFEB3B"));
@@ -900,14 +1023,24 @@ namespace Highway
             else d = (phase - 0.88f) / 0.12f;
             ApplyTimeOfDay(d, false);
 
+            // weather depends on where you are: never rain in the desert, snow on the pass
+            var biome = world.BiomeAt(0f);
+            snowing = biome == Biome.Snow;
             if (!raining && dist > nextRainCheck)
             {
-                if (Random.value < 0.5f) { raining = true; rainUntil = dist + Random.Range(700f, 1300f); Toast("Rain! The road is slippery"); }
+                if (biome != Biome.Desert && Random.value < 0.5f)
+                {
+                    raining = true; rainUntil = dist + Random.Range(700f, 1300f);
+                    Toast(snowing ? "Snowfall! Take it easy" : "Rain! The road is slippery");
+                }
                 nextRainCheck = dist + Random.Range(900f, 1500f);
             }
-            if (raining && dist > rainUntil) { raining = false; nextRainCheck = dist + Random.Range(900f, 1500f); }
+            if (raining && (dist > rainUntil || biome == Biome.Desert)) { raining = false; nextRainCheck = dist + Random.Range(900f, 1500f); }
             rainK = Mathf.MoveTowards(rainK, raining ? 1f : 0f, dt * 0.4f);
-            world.SetWet(rainK);
+            tunnelK = Mathf.MoveTowards(tunnelK, world.TunnelK(0f), dt * 2.5f);
+            world.SetWet(snowing ? 0f : rainK);
+            Visuals.I.tunnel = tunnelK;
+            Visuals.I.SetBiome(biome, dt);
 
             float m = speed * dt;
             if (daylight < 0.35f) nightM += m;
@@ -918,7 +1051,7 @@ namespace Highway
         {
             daylight = instant ? d : Mathf.MoveTowards(daylight, d, Time.deltaTime * 0.5f);
             if (Visuals.I != null) Visuals.I.SetTime(daylight, rainK);
-            bool night = daylight < 0.45f;
+            bool night = daylight < 0.45f || tunnelK > 0.5f;
             if (night != nightOn || instant)
             {
                 nightOn = night;
@@ -940,11 +1073,11 @@ namespace Highway
                 // driver's eye: tied to the car, a little road buzz at speed
                 Vector3 buzz = new Vector3(0, Mathf.Sin(Time.time * 37f) * 0.004f * sp01, 0);
                 cam.transform.position = player.transform.TransformPoint(eyePos) + buzz + jitter * 0.3f;
-                cam.transform.rotation = player.transform.rotation * Quaternion.Euler(8.5f, 0, -tiltZ * 0.6f);
+                cam.transform.rotation = Quaternion.Euler(4f, yaw * 0.85f, tiltZ * 0.5f);
                 cam.nearClipPlane = 0.05f;
-                float fovF = 74f + sp01 * 5f + (nitroT > 0f ? 9f : 0f);
+                float fovF = 70f + sp01 * 5f + (nitroT > 0f ? 8f : 0f);
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovF, dt * 3f);
-                steering.localRotation = Quaternion.Euler(-22f, 0, pvx * 9f);
+                steering.localRotation = Quaternion.Euler(-24f, 0, -yaw * 9f);
                 return;
             }
             cam.nearClipPlane = 0.3f;

@@ -43,6 +43,7 @@ namespace Highway
             fBold = Resources.Load<Font>("Fonts/Rajdhani-Bold");
             fSemi = Resources.Load<Font>("Fonts/Rajdhani-SemiBold");
             dailyDay = Save.ClaimDaily(out dailyCoins);
+            Achievements.CheckAll();
         }
 
         GUIStyle St(int size, TextAnchor a, F f)
@@ -116,7 +117,7 @@ namespace Highway
                 Icon(new Rect(d.center.x - isz * 0.5f, d.center.y - isz * 0.5f, isz, isz), icon, tc);
             }
             else Txt(d, label, size, tc, TextAnchor.MiddleCenter, F.Bold, 0.35f);
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none) && enabled) { Sfx.I.Play("click"); return true; }
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none) && enabled && !dragged) { Sfx.I.Play("click"); return true; }
             return false;
         }
 
@@ -196,54 +197,10 @@ namespace Highway
                 case Screen2.Run: HudUI(); break;
                 case Screen2.Pause: HudUI(); PauseUI(); break;
                 case Screen2.Over: OverUI(); break;
+                case Screen2.Ghosts: GhostsUI(); break;
+                case Screen2.Awards: AwardsUI(); break;
             }
             DrawToasts();
-        }
-
-        // ---------- title ----------
-
-        void TitleUI()
-        {
-            float top = TopInset + 18;
-            GUI.DrawTexture(new Rect(0, 0, VW, top + 520), tShade, ScaleMode.StretchToFill, true, 0, new Color(1, 1, 1, 0.55f), 0, 0);
-            if (Btn(new Rect(20, top, 84, 84), "", Slate, "gear", 30, true, 24)) screen = Screen2.Settings;
-            if (Save.Best > 0) Pill(new Rect(118, top + 10, 230, 64), Ink, "trophy", Gold, Save.Best.ToString("N0") + " m", 30, Color.white);
-            CoinPill(new Rect(VW - 250, top + 10, 230, 64), Save.Coins);
-
-            // logo
-            float ly = top + 150;
-            float slide = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(screenT * 2.5f));
-            var c1 = new Color(Primary.r, Primary.g, Primary.b, slide);
-            Txt(new Rect(0, ly, VW, 80), "ENDLESS", 62, c1, TextAnchor.MiddleCenter, F.Title, 0.6f);
-            Txt(new Rect(0, ly + 64, VW, 110), "HIGHWAY", 96, new Color(1, 1, 1, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
-            Txt(new Rect(0, ly + 158, VW, 90), "DODGE", 78, new Color(1, 1, 1, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
-            RR(new Rect(VW * 0.5f - 90 * slide, ly + 252, 180 * slide, 8), Primary, 4);
-            Txt(new Rect(0, ly + 266, VW, 50), GameInfo.Tagline.ToUpper(), 28, new Color(1, 1, 1, 0.85f * slide), TextAnchor.MiddleCenter, F.Semi, 0.6f);
-
-            // bottom card
-            float bh = 430;
-            var card = new Rect(24, VH - BotInset - bh - 20, VW - 48, bh);
-            Panel(card, 32);
-            var def = Cars.All[Save.Car];
-            Icon(new Rect(card.x + 30, card.y + 26, 44, 44), "car", Save.PaintColor(Save.Car));
-            Txt(new Rect(card.x + 86, card.y + 20, 400, 56), def.name.ToUpper(), 36, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Txt(new Rect(card.x + 86, card.y + 62, card.width - 120, 40), def.perkText, 24, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
-            if (Btn(new Rect(card.x + 24, card.y + 120, card.width - 48, 130), "DRIVE", Primary, "play", 58)) StartRun();
-            float bw = (card.width - 48 - 16) * 0.5f;
-            if (Btn(new Rect(card.x + 24, card.y + 276, bw, 110), "GARAGE", Blue, "car", 36)) { screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; }
-            var mr = new Rect(card.x + 24 + bw + 16, card.y + 276, bw, 110);
-            if (Btn(mr, "MISSIONS", Purple, "flag", 36)) screen = Screen2.Missions;
-            int cl = Missions.Claimable;
-            if (cl > 0)
-            {
-                float pulse = 1f + Mathf.Sin(Time.time * 6f) * 0.06f;
-                var b = new Rect(mr.xMax - 34 * pulse, mr.y - 16 * pulse, 50 * pulse, 50 * pulse);
-                RR(b, Red, b.width * 0.5f);
-                RRLine(b, Color.white, b.width * 0.5f, 3f);
-                Txt(b, cl.ToString(), 30, Color.white, TextAnchor.MiddleCenter, F.Bold, 0f);
-            }
-
-            if (dailyDay > 0) DailyPopup();
         }
 
         void DailyPopup()
@@ -279,23 +236,6 @@ namespace Highway
             RefreshPlayerCar();
         }
 
-        void GarageUI()
-        {
-            Header("GARAGE", BackFromGarage);
-            int shown = previewCar >= 0 ? previewCar : Save.Car;
-            float y0 = VH * 0.45f;
-            var def = Cars.All[shown];
-            Txt(new Rect(30, y0 - 128, VW - 60, 64), def.name.ToUpper(), 50, Color.white, TextAnchor.MiddleLeft, F.Title, 0.7f);
-            Txt(new Rect(30, y0 - 72, VW - 60, 40), def.perkText, 26, new Color(1, 1, 1, 0.9f), TextAnchor.MiddleLeft, F.Semi, 0.7f);
-
-            garageTab = Segmented(new Rect(24, y0 - 20, VW - 48, 76), new[] { "UPGRADES", "CARS", "PAINT" }, garageTab);
-            var panel = new Rect(24, y0 + 72, VW - 48, VH - y0 - 92 - BotInset);
-            Panel(panel, 28);
-            if (garageTab == 0) UpgradesTab(panel);
-            else if (garageTab == 1) CarsTab(panel);
-            else PaintTab(panel);
-        }
-
         static readonly string[] UpIcons = { "fuel", "wrench", "shield", "magnet", "bolt", "fuel" };
         static readonly Color[] UpCols = { Pal.H("F97316"), Pal.H("A3E635"), Pal.H("38BDF8"), Pal.H("F87171"), Pal.H("22D3EE"), Pal.H("FBBF24") };
 
@@ -322,84 +262,10 @@ namespace Highway
                     int cost = Upgrades.Cost(u, lvl);
                     if (Btn(b, cost.ToString("N0"), Green, "coin", 30, Save.Coins >= cost, 20))
                     {
-                        Save.Coins -= cost; Save.SetLevel(u, lvl + 1); Sfx.I.Play("buy");
+                        Save.Coins -= cost; Save.SetLevel(u, lvl + 1); Sfx.I.Play("buy"); Achievements.Check("maxed");
                     }
                 }
             }
-        }
-
-        void CarsTab(Rect p)
-        {
-            int n = Cars.All.Length;
-            float rowH = Mathf.Min(132, (p.height - 24) / n);
-            for (int i = 0; i < n; i++)
-            {
-                var def = Cars.All[i];
-                var r = new Rect(p.x + 14, p.y + 12 + i * rowH, p.width - 28, rowH - 10);
-                bool sel = previewCar == i;
-                RR(r, sel ? new Color(1f, 0.42f, 0.17f, 0.16f) : new Color(1, 1, 1, 0.04f), 18);
-                if (sel) RRLine(r, new Color(1f, 0.42f, 0.17f, 0.7f), 18, 2f);
-                if (GUI.Button(new Rect(r.x, r.y, r.width - 210, r.height), GUIContent.none, GUIStyle.none))
-                {
-                    previewCar = i; PreviewCar(i); Sfx.I.Play("click");
-                }
-                var ic = new Rect(r.x + 12, r.y + (r.height - 64) * 0.5f, 64, 64);
-                RR(ic, new Color(0, 0, 0, 0.3f), 16);
-                Icon(new Rect(ic.x + 8, ic.y + 8, 48, 48), Save.Owned(i) ? "car" : "lock", Save.Owned(i) ? Save.PaintColor(i) : Muted);
-                Txt(new Rect(r.x + 92, r.y + 8, 300, 40), def.name.ToUpper(), 32, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-                Txt(new Rect(r.x + 92, r.y + 46, r.width - 310, r.height - 50), def.perkText, 22, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
-                var b = new Rect(r.xMax - 196, r.y + (r.height - 72) * 0.5f, 184, 72);
-                if (Save.Car == i) { RR(b, new Color(1, 1, 1, 0.06f), 20); Txt(b, "IN USE", 28, Gold, TextAnchor.MiddleCenter, F.Bold, 0f); }
-                else if (Save.Owned(i)) { if (Btn(b, "SELECT", Blue, null, 30, true, 20)) { Save.Car = i; previewCar = i; RefreshPlayerCar(); } }
-                else if (Btn(b, def.price.ToString("N0"), Green, "coin", 30, Save.Coins >= def.price, 20))
-                {
-                    Save.Coins -= def.price; Save.Own(i); Save.Car = i; previewCar = i; RefreshPlayerCar(); Sfx.I.Play("buy");
-                    Toast(def.name + " is yours!");
-                }
-            }
-        }
-
-        void PreviewCar(int i)
-        {
-            var mb = new MB();
-            CarArt.Build(mb, Cars.All[i].body, Save.PaintColor(i), false);
-            playerMF.sharedMesh = mb.Build("preview");
-            BuildWheels(Cars.All[i].body);
-        }
-
-        void PaintTab(Rect p)
-        {
-            int car = Save.Car;
-            Txt(new Rect(p.x + 24, p.y + 14, p.width - 48, 44), "PAINT FOR " + Cars.All[car].name.ToUpper(), 28, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
-            int cols = 4;
-            float gap = 14, cell = (p.width - 48 - gap * (cols - 1)) / cols;
-            float ch = Mathf.Min(cell * 0.8f, (p.height - 130) / 3f - gap);
-            int total = Cars.Paints.Length + 1;
-            for (int i = 0; i < total; i++)
-            {
-                int paint = i - 1; // -1 = factory colour
-                var r = new Rect(p.x + 24 + (i % cols) * (cell + gap), p.y + 70 + (i / cols) * (ch + gap), cell, ch);
-                Color col = paint < 0 ? Cars.All[car].defaultPaint : Cars.Paints[paint];
-                bool sel = Save.Paint(car) == paint;
-                bool owned = paint < 0 || Save.PaintOwned(paint);
-                RR(r, col, 18);
-                GUI.DrawTexture(r, tGrad, ScaleMode.StretchToFill, true, 0, Color.white, 0, 18);
-                RRLine(r, sel ? Color.white : new Color(1, 1, 1, 0.15f), 18, sel ? 5f : 2f);
-                Color tc = col.grayscale > 0.6f ? new Color(0, 0, 0, 0.85f) : Color.white;
-                if (sel) Icon(new Rect(r.center.x - 20, r.center.y - 26, 40, 40), "check", tc);
-                else if (!owned) Icon(new Rect(r.center.x - 15, r.center.y - 30, 30, 30), "lock", tc);
-                Txt(new Rect(r.x, r.yMax - 38, r.width, 32), paint < 0 ? "FACTORY" : owned ? "" : Cars.PaintPrice.ToString(), 22, tc, TextAnchor.MiddleCenter, F.Bold, 0f);
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none))
-                {
-                    if (owned) { Save.SetPaint(car, paint); RefreshPlayerCar(); Sfx.I.Play("click"); }
-                    else if (Save.Coins >= Cars.PaintPrice)
-                    {
-                        Save.Coins -= Cars.PaintPrice; Save.OwnPaint(paint); Save.SetPaint(car, paint); RefreshPlayerCar(); Sfx.I.Play("buy");
-                    }
-                    else Toast("Not enough coins");
-                }
-            }
-            Txt(new Rect(p.x, p.yMax - 52, p.width, 40), "Bought paints work on every car", 22, Muted, TextAnchor.MiddleCenter, F.Semi, 0f);
         }
 
         // ---------- missions ----------
@@ -500,7 +366,7 @@ namespace Highway
         {
             // screenPos is in pixels, origin bottom-left
             var v = new Vector2(screenPos.x / ui, (Screen.height - screenPos.y) / ui);
-            return PauseRect.Contains(v) || CamRect.Contains(v);
+            return PauseRect.Contains(v) || CamRect.Contains(v) || HornRect.Contains(v);
         }
 
         void HudUI()
@@ -534,9 +400,10 @@ namespace Highway
                 Pill(new Rect(VW * 0.5f - 120, top + 184, 240, 52), new Color(0.94f, 0.27f, 0.27f, 0.9f), "fuel", Color.white, "LOW FUEL", 28, Color.white);
 
             Speedo(new Rect(VW - 236, VH - BotInset - 252, 220, 220));
+            HudExtras(top);
 
             // power-ups bottom-left
-            float py = VH - BotInset - 90;
+            float py = VH - BotInset - 230;
             if (nitroT > 0f) { PowerChip(py, "bolt", "NITRO", nitroT / Upgrades.NitroTime, Cyan); py -= 76; }
             if (magnetT > 0f) { PowerChip(py, "magnet", "MAGNET", magnetT / Upgrades.MagnetTime, Pal.H("F87171")); py -= 76; }
             if (shieldT > 0f) { PowerChip(py, "shield", "SHIELD", shieldT / Upgrades.ShieldTime, Pal.H("60A5FA")); py -= 76; }
@@ -544,7 +411,7 @@ namespace Highway
             if (combo >= 2)
             {
                 float s = 1f + Mathf.Max(0f, 0.25f - (4f - comboT)) * 1.2f;
-                Txt(new Rect(0, top + 240, VW, 70), "COMBO ×" + combo, Mathf.RoundToInt(46 * s), Pal.H("FDE047"), TextAnchor.MiddleCenter, F.Title, 0.6f);
+                Txt(new Rect(0, top + 470, VW, 70), "COMBO ×" + combo, Mathf.RoundToInt(46 * s), Pal.H("FDE047"), TextAnchor.MiddleCenter, F.Title, 0.6f);
             }
 
             // floating popups
@@ -661,7 +528,7 @@ namespace Highway
             Pill(new Rect(VW * 0.5f - 160, top, 320, 60), new Color(rc.r, rc.g, rc.b, 0.2f), crash ? "car" : "fuel", rc, endReason.ToUpper(), 28, rc);
             float k = Mathf.SmoothStep(0, 1, Mathf.Clamp01(overT * 1.5f));
             Txt(new Rect(0, top + 76, VW, 130), Mathf.RoundToInt(dist * k).ToString("N0"), 118, Color.white, TextAnchor.MiddleCenter, F.Title, 0.6f);
-            Txt(new Rect(0, top + 196, VW, 40), "METRES", 28, Muted, TextAnchor.MiddleCenter, F.Bold, 0f);
+            Txt(new Rect(0, top + 196, VW, 40), raceGhost != null ? (dist > raceGhost.dist ? "METRES  ·  YOU BEAT " + raceGhost.name.ToUpper() + "'S GHOST" : "METRES  ·  GHOST " + raceGhost.name.ToUpper() + " WON (" + raceGhost.dist.ToString("N0") + " m)") : "METRES", 26, raceGhost != null && dist > raceGhost.dist ? Green : Muted, TextAnchor.MiddleCenter, F.Bold, 0f);
             if (NewBest)
             {
                 float pulse = 1f + Mathf.Sin(Time.time * 5f) * 0.04f;
@@ -694,7 +561,7 @@ namespace Highway
             if (cl > 0) Pill(new Rect(VW * 0.5f - 230, r.yMax + 18, 460, 56), new Color(0.55f, 0.36f, 0.96f, 0.3f), "flag", Pal.H("C4B5FD"), cl + (cl == 1 ? " MISSION" : " MISSIONS") + " READY TO CLAIM", 26, Color.white);
 
             float by = VH - BotInset - 250;
-            if (Btn(new Rect(30, by, VW - 60, 120), "DRIVE AGAIN", Primary, "play", 50)) { overT = 0f; StartRun(); }
+            if (Btn(new Rect(30, by, VW - 60, 120), raceGhost != null ? "RACE AGAIN" : "DRIVE AGAIN", Primary, "play", 50)) { overT = 0f; StartRun(false, raceGhost); }
             float bw = (VW - 60 - 16) * 0.5f;
             if (Btn(new Rect(30, by + 140, bw, 92), "GARAGE", Blue, "car", 32)) { overT = 0f; ClearRun(); screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; }
             if (Btn(new Rect(30 + bw + 16, by + 140, bw, 92), cl > 0 ? "MISSIONS" : "MENU", cl > 0 ? Purple : Slate, cl > 0 ? "flag" : "back", 32))
@@ -712,7 +579,7 @@ namespace Highway
             float a = Mathf.Clamp01(Mathf.Min(toastT * 6f, (2.4f - toastT) * 3f));
             var st = St(28, TextAnchor.MiddleCenter, F.Bold);
             float w = Mathf.Min(VW - 60, st.CalcSize(new GUIContent(toasts[0])).x + 80);
-            var r = new Rect(VW * 0.5f - w * 0.5f, TopInset + 250 - (1f - a) * 20f, w, 66);
+            var r = new Rect(VW * 0.5f - w * 0.5f, TopInset + 400 - (1f - a) * 20f, w, 66);
             RR(new Rect(r.x, r.y + 6, r.width, r.height), new Color(0, 0, 0, 0.3f * a), 33);
             RR(r, new Color(0.09f, 0.11f, 0.15f, 0.95f * a), 33);
             RRLine(r, new Color(1f, 0.42f, 0.17f, 0.6f * a), 33, 2f);
@@ -725,19 +592,23 @@ namespace Highway
         void DrawRain()
         {
             if (Event.current.type != EventType.Repaint) return;
-            if (rainK < 0.02f) { drops.Clear(); return; }
-            int want = (int)(110 * rainK);
-            while (drops.Count < want) drops.Add(new Drop { x = Random.value * VW, y = Random.value * VH, v = 1500f + Random.value * 900f, s = 30f + Random.value * 46f });
+            float vis = rainK * (1f - tunnelK);
+            if (vis < 0.02f) { drops.Clear(); return; }
+            int want = (int)((snowing ? 140 : 110) * vis);
+            while (drops.Count < want)
+                drops.Add(snowing ? new Drop { x = Random.value * VW, y = Random.value * VH, v = 160f + Random.value * 220f, s = 5f + Random.value * 9f }
+                                  : new Drop { x = Random.value * VW, y = Random.value * VH, v = 1500f + Random.value * 900f, s = 30f + Random.value * 46f });
             float dt = Time.deltaTime;
-            var col = new Color(0.82f, 0.9f, 1f, 0.28f * rainK);
+            var col = snowing ? new Color(1f, 1f, 1f, 0.85f * vis) : new Color(0.82f, 0.9f, 1f, 0.28f * vis);
             for (int i = drops.Count - 1; i >= 0; i--)
             {
                 var d = drops[i];
-                d.y += d.v * dt; d.x -= d.v * dt * 0.12f;
+                d.y += d.v * dt; d.x -= snowing ? Mathf.Sin(Time.time * 1.3f + i) * 30f * dt : d.v * dt * 0.12f;
                 if (i >= want) { drops.RemoveAt(i); continue; }
                 if (d.y > VH) { d.y = -d.s; d.x = Random.value * VW * 1.1f; }
                 drops[i] = d;
-                GUI.DrawTexture(new Rect(d.x, d.y, 2.5f, d.s), tWhite, ScaleMode.StretchToFill, true, 0, col, 0, 1.2f);
+                if (snowing) GUI.DrawTexture(new Rect(d.x, d.y, d.s, d.s), tWhite, ScaleMode.StretchToFill, true, 0, col, 0, d.s * 0.5f);
+                else GUI.DrawTexture(new Rect(d.x, d.y, 2.5f, d.s), tWhite, ScaleMode.StretchToFill, true, 0, col, 0, 1.2f);
             }
         }
     }

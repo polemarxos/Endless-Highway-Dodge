@@ -3,22 +3,32 @@ using UnityEngine;
 
 namespace Highway
 {
+    public enum Biome { Country = 0, City = 1, Coast = 2, Desert = 3, Snow = 4 }
+
     /// <summary>
     /// The endless road. The player car stays at z = 0 and the world scrolls toward -Z.
-    /// Road pieces are built once (a few variants) and recycled.
+    /// The road is made of 40 m pieces. Every 60 pieces (2.4 km) the biome changes inside a tunnel;
+    /// countryside and coast also get the odd bridge. All piece meshes are built once and recycled.
     /// </summary>
     public class World : MonoBehaviour
     {
         public const float Lane = 3.2f;
         public const float ChunkLen = 40f;
+        public const int BiomeChunks = 60;
+        public const int BiomeCount = 5;
         const int Chunks = 9;
-        const int Variants = 6;
+        const int Variants = 4;
+
+        public enum Kind { Normal, TunnelIn, Tunnel, TunnelOut, BridgeIn, Bridge, BridgeOut }
 
         public static Material Mat, GlowMat;
-        readonly List<Transform> chunks = new List<Transform>();
-        readonly List<GameObject> chunkGlows = new List<GameObject>();
-        Mesh[] variantMesh, variantGlow;
+        class Piece { public Transform t; public GameObject glow; public int index; }
+        readonly List<Piece> pieces = new List<Piece>();
+        readonly Dictionary<long, Mesh> meshes = new Dictionary<long, Mesh>();
+        readonly Dictionary<long, Mesh> glows = new Dictionary<long, Mesh>();
         Material roadMat;
+        int seed = 1;
+        bool night;
 
         public static float LaneX(int lane) => (lane - 1) * Lane;
 
@@ -37,9 +47,6 @@ namespace Highway
         {
             InitMaterials();
             roadMat = new Material(Mat);
-            variantMesh = new Mesh[Variants];
-            variantGlow = new Mesh[Variants];
-            for (int v = 0; v < Variants; v++) BuildVariant(v, out variantMesh[v], out variantGlow[v]);
             for (int i = 0; i < Chunks; i++)
             {
                 var go = new GameObject("Road " + i);
@@ -49,134 +56,514 @@ namespace Highway
                 var gl = new GameObject("Glow");
                 gl.transform.SetParent(go.transform, false);
                 gl.AddComponent<MeshFilter>();
-                gl.AddComponent<MeshRenderer>().sharedMaterial = GlowMat;
-                chunkGlows.Add(gl);
-                chunks.Add(go.transform);
-                Place(i, -ChunkLen * 1.5f + i * ChunkLen);
+                var gr = gl.AddComponent<MeshRenderer>();
+                gr.sharedMaterial = GlowMat;
+                gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                pieces.Add(new Piece { t = go.transform, glow = gl });
+            }
+            ResetRoad(1);
+        }
+
+        /// <summary>Starts the road from the beginning (countryside) with a seed for the scenery.</summary>
+        public void ResetRoad(int s)
+        {
+            seed = s;
+            for (int i = 0; i < pieces.Count; i++) Place(pieces[i], i - 1, -ChunkLen * 1.5f + i * ChunkLen);
+        }
+
+        // ---------- layout ----------
+
+        public static Biome BiomeOf(int index) => (Biome)(((index < 0 ? 0 : index) / BiomeChunks) % BiomeCount);
+
+        public static Kind KindOf(int index, int seed)
+        {
+            if (index < 4) return Kind.Normal;
+            int m = index % BiomeChunks;
+            // a tunnel around every biome change: 2 pieces before, 3 after
+            if (index >= BiomeChunks - 2)
+            {
+                if (m == BiomeChunks - 2) return Kind.TunnelIn;
+                if (m == BiomeChunks - 1 || m == 0 || m == 1) return Kind.Tunnel;
+                if (m == 2) return Kind.TunnelOut;
+            }
+            // bridges in the countryside and on the coast, on some stretches
+            var b = BiomeOf(index);
+            if ((b == Biome.Country || b == Biome.Coast) && Hash(index / BiomeChunks, seed) % 2 == 0)
+            {
+                if (m == 28) return Kind.BridgeIn;
+                if (m >= 29 && m <= 31) return Kind.Bridge;
+                if (m == 32) return Kind.BridgeOut;
+            }
+            return Kind.Normal;
+        }
+
+        static int Hash(int a, int b)
+        {
+            unchecked
+            {
+                uint h = (uint)(a * 374761393 + b * 668265263);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return (int)((h ^ (h >> 16)) & 0x7fffffff);
             }
         }
 
-        void Place(int i, float z)
+        void Place(Piece p, int index, float z)
         {
-            var t = chunks[i];
-            t.position = new Vector3(0, 0, z);
-            int v = Random.Range(0, Variants);
-            t.GetComponent<MeshFilter>().sharedMesh = variantMesh[v];
-            chunkGlows[i].GetComponent<MeshFilter>().sharedMesh = variantGlow[v];
+            p.index = index;
+            p.t.position = new Vector3(0, 0, z);
+            var kind = KindOf(index, seed);
+            var biome = BiomeOf(index);
+            int v = kind == Kind.Normal ? Hash(index, seed) % Variants : 0;
+            long key = ((long)biome * 100 + (int)kind) * 100 + v;
+            if (!meshes.TryGetValue(key, out var m))
+            {
+                BuildPiece(biome, kind, v, out m, out var g);
+                meshes[key] = m; glows[key] = g;
+            }
+            p.t.GetComponent<MeshFilter>().sharedMesh = m;
+            p.glow.GetComponent<MeshFilter>().sharedMesh = glows[key];
+            p.glow.SetActive(night || kind == Kind.Tunnel || kind == Kind.TunnelIn || kind == Kind.TunnelOut);
         }
 
         /// <summary>Scrolls the road by dz metres.</summary>
         public void Scroll(float dz)
         {
-            float maxZ = float.MinValue;
-            foreach (var t in chunks) { t.position += Vector3.back * dz; if (t.position.z > maxZ) maxZ = t.position.z; }
-            for (int i = 0; i < chunks.Count; i++)
+            float maxZ = float.MinValue; int maxI = 0;
+            foreach (var p in pieces)
             {
-                if (chunks[i].position.z < -ChunkLen * 2f)
+                p.t.position += Vector3.back * dz;
+                if (p.t.position.z > maxZ) { maxZ = p.t.position.z; maxI = p.index; }
+            }
+            foreach (var p in pieces)
+            {
+                if (p.t.position.z < -ChunkLen * 2f)
                 {
-                    Place(i, maxZ + ChunkLen);
-                    maxZ += ChunkLen;
+                    maxZ += ChunkLen; maxI++;
+                    Place(p, maxI, maxZ);
                 }
             }
         }
 
-        public void SetNight(bool on) { foreach (var g in chunkGlows) g.SetActive(on); }
-
-        public void SetWet(float wet)
+        Piece PieceAt(float z)
         {
-            roadMat.SetFloat("_Wet", wet);
+            foreach (var p in pieces)
+                if (z >= p.t.position.z - ChunkLen * 0.5f && z < p.t.position.z + ChunkLen * 0.5f) return p;
+            return null;
         }
+
+        public Biome BiomeAt(float z) { var p = PieceAt(z); return p != null ? BiomeOf(p.index) : Biome.Country; }
+        public Kind KindAt(float z) { var p = PieceAt(z); return p != null ? KindOf(p.index, seed) : Kind.Normal; }
+        public int IndexAt(float z) { var p = PieceAt(z); return p != null ? p.index : 0; }
+
+        /// <summary>0..1: how far under a tunnel roof the point z is.</summary>
+        public float TunnelK(float z)
+        {
+            var p = PieceAt(z);
+            if (p == null) return 0f;
+            float local = z - p.t.position.z; // -20..20
+            switch (KindOf(p.index, seed))
+            {
+                case Kind.Tunnel: return 1f;
+                case Kind.TunnelIn: return Mathf.Clamp01((local + 2f) / 6f);
+                case Kind.TunnelOut: return Mathf.Clamp01((2f - local) / 6f);
+            }
+            return 0f;
+        }
+
+        public void SetNight(bool on)
+        {
+            night = on;
+            foreach (var p in pieces)
+            {
+                var k = KindOf(p.index, seed);
+                p.glow.SetActive(on || k == Kind.Tunnel || k == Kind.TunnelIn || k == Kind.TunnelOut);
+            }
+        }
+
+        public void SetWet(float wet) => roadMat.SetFloat("_Wet", wet);
 
         // ---------- building ----------
 
-        static readonly Color Asphalt = Pal.H("4A4D52"), Asphalt2 = Pal.H("46494D"), Line = Pal.H("E8E8E4"), Yellow = Pal.H("E9B83A");
-        static readonly Color Shoulder = Pal.H("5E6064"), Grass = Pal.H("5E8E3E"), Grass2 = Pal.H("57873A"), Rail = Pal.H("B8BEC4"), Post = Pal.H("7D838A");
+        static readonly Color Asphalt = Pal.H("3A3C40"), Asphalt2 = Pal.H("37393D"), Line = Pal.H("E8E8E4"), Yellow = Pal.H("E9B83A");
+        static readonly Color Shoulder = Pal.H("5E6064"), Rail = Pal.H("B8BEC4"), Post = Pal.H("7D838A"), Concrete = Pal.H("A7A9A6");
 
-        void BuildVariant(int v, out Mesh body, out Mesh glow)
+        static Color Ground(Biome b, int v)
+        {
+            switch (b)
+            {
+                case Biome.City: return Pal.H("8C8E8F");
+                case Biome.Desert: return v % 2 == 0 ? Pal.H("D9B47A") : Pal.H("D4AD72");
+                case Biome.Snow: return v % 2 == 0 ? Pal.H("E9EEF3") : Pal.H("E3E9EF");
+                case Biome.Coast: return v % 2 == 0 ? Pal.H("5C9A3A") : Pal.H("578F37");
+                default: return v % 2 == 0 ? Pal.H("4F8A34") : Pal.H("4A8331");
+            }
+        }
+
+        public static void BuildPiece(Biome biome, Kind kind, int v, out Mesh body, out Mesh glow)
         {
             var mb = new MB();
             var gb = new MB();
-            var r = new System.Random(100 + v * 31);
+            var r = new System.Random(100 + v * 31 + (int)biome * 977 + (int)kind * 131);
             float L = ChunkLen, half = L * 0.5f;
             float roadW = Lane * 3f;
+            bool bridge = kind == Kind.Bridge || kind == Kind.BridgeIn || kind == Kind.BridgeOut;
+            bool tunnel = kind == Kind.Tunnel || kind == Kind.TunnelIn || kind == Kind.TunnelOut;
 
-            // asphalt in two shades of strips
+            Road(mb, roadW, L, biome);
+
+            if (bridge) BridgePiece(mb, gb, roadW, L, kind, biome);
+            else
+            {
+                // ground on both sides (the coast has sea on the left)
+                for (int sd = -1; sd <= 1; sd += 2)
+                {
+                    float x0 = roadW * 0.5f + 1.8f;
+                    if (biome == Biome.Coast && sd < 0)
+                    {
+                        mb.Mat(0.1f, 0f, 0f, 0.4f);
+                        Kit.Box(mb, Matrix4x4.Translate(new Vector3(-(x0 + 7f), -0.14f, 0)), new Vector3(14f, 0.1f, L), Pal.H("E4CF9A")); // beach
+                        mb.Mat(0.92f);
+                        Kit.Box(mb, Matrix4x4.Translate(new Vector3(-(x0 + 14f + 120f), -0.5f, 0)), new Vector3(240f, 0.1f, L), Pal.H("2B7BA8")); // sea
+                        continue;
+                    }
+                    mb.Mat(biome == Biome.Snow ? 0.35f : 0.08f, 0f, biome == Biome.City ? 0.6f : 0f, biome == Biome.City ? 0f : 1f);
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 40f), -0.12f, 0)), new Vector3(80f, 0.1f, L), Ground(biome, v));
+                }
+                if (!tunnel) Roadside(mb, gb, r, roadW, L, biome, v);
+            }
+            if (tunnel) TunnelPiece(mb, gb, roadW, L, kind);
+            if (!tunnel && !bridge) Lamps(mb, gb, roadW, L, biome);
+
+            body = mb.Build("road");
+            glow = gb.Build("roadglow");
+        }
+
+        static void Road(MB mb, float roadW, float L, Biome biome)
+        {
+            float half = L * 0.5f;
+            Color a1 = biome == Biome.Desert ? Pal.H("4A4743") : Asphalt, a2 = biome == Biome.Desert ? Pal.H("47443F") : Asphalt2;
             mb.Mat(0.22f, 0f, 1f, 0f);
             for (int s = 0; s < 4; s++)
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(0, -0.05f, -half + L * 0.125f + s * L * 0.25f), Quaternion.identity, Vector3.one), new Vector3(roadW, 0.1f, L * 0.25f), s % 2 == 0 ? Asphalt : Asphalt2);
-            // shoulders
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, -0.05f, -half + L * 0.125f + s * L * 0.25f)), new Vector3(roadW, 0.1f, L * 0.25f), s % 2 == 0 ? a1 : a2);
             mb.Mat(0.15f, 0f, 1f, 0f);
+            Color sh = biome == Biome.Snow ? Pal.H("C9D2DA") : Shoulder;
             for (int sd = -1; sd <= 1; sd += 2)
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (roadW * 0.5f + 0.9f), -0.06f, 0), Quaternion.identity, Vector3.one), new Vector3(1.8f, 0.1f, L), Shoulder);
-            // edge lines (painted, slightly glossy)
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (roadW * 0.5f + 0.9f), -0.06f, 0)), new Vector3(1.8f, 0.1f, L), sh);
             mb.Mat(0.45f, 0f, 0.35f, 0f);
             for (int sd = -1; sd <= 1; sd += 2)
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (roadW * 0.5f - 0.15f), 0.005f, 0), Quaternion.identity, Vector3.one), new Vector3(0.16f, 0.02f, L), sd < 0 ? Yellow : Line);
-            // dashed lane lines
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (roadW * 0.5f - 0.15f), 0.005f, 0)), new Vector3(0.16f, 0.02f, L), sd < 0 ? Yellow : Line);
             for (int ln = 0; ln < 2; ln++)
             {
                 float x = -Lane * 0.5f + ln * Lane;
                 for (int d = 0; d < 4; d++)
-                    Kit.Box(mb, Matrix4x4.TRS(new Vector3(x, 0.005f, -half + 2.5f + d * 10f), Quaternion.identity, Vector3.one), new Vector3(0.14f, 0.02f, 4.5f), Line);
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(x, 0.005f, -half + 2.5f + d * 10f)), new Vector3(0.14f, 0.02f, 4.5f), Line);
             }
+        }
 
-            // grass banks
+        static void RailRun(MB mb, float x, float L, int sd)
+        {
+            mb.Mat(0.62f, 0.85f);
+            Kit.Box(mb, Matrix4x4.Translate(new Vector3(x, 0.62f, 0)), new Vector3(0.08f, 0.26f, L), Rail);
+            for (int p = 0; p < 10; p++)
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(x + sd * 0.08f, 0.35f, -L * 0.5f + 2f + p * 4f)), new Vector3(0.12f, 0.7f, 0.12f), Post);
+        }
+
+        static void Lamps(MB mb, MB gb, float roadW, float L, Biome biome)
+        {
+            if (biome == Biome.Desert) return;
+            float half = L * 0.5f;
+            mb.Mat(0.55f, 0.8f);
+            int[] sides = biome == Biome.City ? new[] { -1, 1 } : new[] { 1 };
+            foreach (int sd in sides)
+                for (int p = 0; p < 2; p++)
+                {
+                    float z = -half + 10f + p * 20f + (sd < 0 ? 10f : 0f);
+                    float x = sd * (roadW * 0.5f + 1.4f);
+                    Kit.Tube(mb, Matrix4x4.Translate(new Vector3(x, 0, z)), 8, 0.1f, 0.08f, 6.5f, Post);
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(x - sd * 0.9f, 6.45f, z)), new Vector3(1.9f, 0.1f, 0.14f), Post);
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(x - sd * 1.7f, 6.32f, z)), new Vector3(0.5f, 0.12f, 0.3f), new Color(1f, 0.95f, 0.8f, 0.3f));
+                    Color pool = new Color(1f, 0.85f, 0.5f, 0.14f);
+                    Vector3 c = new Vector3(x - sd * 3.5f, 0.03f, z);
+                    for (int k = 0; k < 10; k++)
+                    {
+                        float a0 = k * Mathf.PI / 5f, a1 = (k + 1) * Mathf.PI / 5f;
+                        gb.TriC(c, c + new Vector3(Mathf.Cos(a0) * 4.5f, 0, Mathf.Sin(a0) * 4.5f), c + new Vector3(Mathf.Cos(a1) * 4.5f, 0, Mathf.Sin(a1) * 4.5f), pool, new Color(1f, 0.85f, 0.5f, 0f), new Color(1f, 0.85f, 0.5f, 0f));
+                    }
+                    Vector3 h = new Vector3(x - sd * 1.7f, 6.2f, z);
+                    gb.Tri(Matrix4x4.identity, h + new Vector3(-0.7f, 0, 0), h + new Vector3(0.7f, 0, 0), h + new Vector3(0, -0.9f, 0), new Color(1f, 0.9f, 0.6f, 0.5f), Vector3.back);
+                }
+            mb.Mat(0.1f);
+        }
+
+        static void Roadside(MB mb, MB gb, System.Random r, float roadW, float L, Biome biome, int v)
+        {
+            float half = L * 0.5f;
+            float x0 = roadW * 0.5f + 1.8f;
+            switch (biome)
+            {
+                case Biome.City:
+                    // raised sidewalks, then buildings right behind them
+                    mb.Mat(0.2f, 0f, 0.5f, 0f);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                        Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 1.5f), 0.1f, 0)), new Vector3(3f, 0.25f, L), Pal.H("B5B7B4"));
+                    mb.Mat(0.4f, 0.3f);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                        Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 - 0.1f), 0.45f, 0)), new Vector3(0.3f, 0.9f, L), Concrete);
+                    for (int sd = -1; sd <= 1; sd += 2)
+                    {
+                        float z = -half;
+                        while (z < half - 4f)
+                        {
+                            float w = 10f + (float)r.NextDouble() * 10f;
+                            w = Mathf.Min(w, half - z);
+                            Building(mb, gb, r, new Vector3(sd * (x0 + 4f), 0, z + w * 0.5f), w - 1.5f, sd);
+                            z += w;
+                        }
+                    }
+                    return;
+                case Biome.Desert:
+                    for (int sd = -1; sd <= 1; sd += 2) RailRun(mb, sd * (x0 - 0.2f), L, sd);
+                    for (int i = 0; i < 10; i++)
+                    {
+                        int sd = r.NextDouble() < 0.5 ? -1 : 1;
+                        float x = sd * (x0 + 4f + (float)r.NextDouble() * 34f), z = -half + (float)r.NextDouble() * L;
+                        if (r.NextDouble() < 0.55) Cactus(mb, new Vector3(x, -0.08f, z), r);
+                        else { mb.Mat(0.15f); Kit.Rock(mb, Matrix4x4.TRS(new Vector3(x, -0.1f, z), Quaternion.Euler(0, r.Next(360), 0), Vector3.one * 1.3f), r.Next(1000), 1.4f); }
+                    }
+                    if (v % 2 == 0)
+                    {
+                        // a mesa in the distance
+                        int sd = v % 4 == 0 ? -1 : 1;
+                        mb.Mat(0.1f);
+                        Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * 55f, 8f, 0), Quaternion.Euler(0, 12, 0), Vector3.one), new Vector3(24f, 16f, 30f), Pal.H("B5643A"));
+                        Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * 55f, 16.5f, 0), Quaternion.Euler(0, 12, 0), Vector3.one), new Vector3(26f, 1.2f, 32f), Pal.H("C47547"));
+                    }
+                    return;
+                case Biome.Snow:
+                    for (int sd = -1; sd <= 1; sd += 2)
+                    {
+                        RailRun(mb, sd * (x0 - 0.2f), L, sd);
+                        mb.Mat(0.4f);
+                        for (int k = 0; k < 5; k++) // snow banks
+                            Kit.Ico(mb, Matrix4x4.TRS(new Vector3(sd * (x0 + 0.8f), -0.1f, -half + 4f + k * 8f + (float)r.NextDouble() * 3f), Quaternion.identity, new Vector3(1.4f, 0.55f, 3.2f)), 1, Pal.H("F4F7FA"), 0.2f, 0.05f, r.Next(1000));
+                    }
+                    for (int i = 0; i < 18; i++)
+                    {
+                        int sd = r.NextDouble() < 0.5 ? -1 : 1;
+                        float x = sd * (x0 + 4f + (float)r.NextDouble() * 34f), z = -half + (float)r.NextDouble() * L;
+                        SnowPine(mb, new Vector3(x, -0.08f, z), r);
+                    }
+                    return;
+                case Biome.Coast:
+                    RailRun(mb, -(x0 - 0.2f), L, -1);
+                    RailRun(mb, x0 - 0.2f, L, 1);
+                    for (int i = 0; i < 4; i++) Palm(mb, new Vector3(-(x0 + 3f + (float)r.NextDouble() * 9f), -0.1f, -half + (float)r.NextDouble() * L), r);
+                    for (int i = 0; i < 10; i++)
+                    {
+                        float x = x0 + 4f + (float)r.NextDouble() * 34f, z = -half + (float)r.NextDouble() * L;
+                        if (r.NextDouble() < 0.5) Palm(mb, new Vector3(x, -0.1f, z), r);
+                        else { mb.Mat(0.1f); Kit.Bush(mb, Matrix4x4.TRS(new Vector3(x, -0.08f, z), Quaternion.Euler(0, r.Next(360), 0), Vector3.one * 1.4f), r.Next(1000)); }
+                    }
+                    if (v == 1) { mb.Mat(0.1f); House(mb, new Vector3(x0 + 16f, 0, -8f), r); }
+                    return;
+                default: // countryside
+                    for (int sd = -1; sd <= 1; sd += 2) RailRun(mb, sd * (x0 - 0.2f), L, sd);
+                    mb.Mat(0.1f);
+                    int props = 14 + r.Next(10);
+                    for (int i = 0; i < props; i++)
+                    {
+                        int sd = r.NextDouble() < 0.5 ? -1 : 1;
+                        float x = sd * (roadW * 0.5f + 4f + (float)r.NextDouble() * 34f);
+                        float z = -half + (float)r.NextDouble() * L;
+                        int sdd = r.Next(10000);
+                        var m = Matrix4x4.TRS(new Vector3(x, -0.08f, z), Quaternion.Euler(0, r.Next(360), 0), Vector3.one * (1.2f + (float)r.NextDouble() * 0.8f));
+                        double k = r.NextDouble();
+                        if (k < 0.4) Kit.PineTree(mb, m, sdd);
+                        else if (k < 0.72) Kit.RoundTree(mb, m, sdd);
+                        else if (k < 0.88) Kit.Bush(mb, m, sdd);
+                        else Kit.Rock(mb, m, sdd, 1.2f);
+                    }
+                    if (v % 3 == 1) House(mb, new Vector3(-(roadW * 0.5f + 18f), 0, 4f), r);
+                    if (v % 3 == 2) House(mb, new Vector3(roadW * 0.5f + 16f, 0, -8f), r);
+                    return;
+            }
+        }
+
+        static void Building(MB mb, MB gb, System.Random r, Vector3 p, float w, int sd)
+        {
+            Color[] walls = { Pal.H("9AA3AB"), Pal.H("B9A88F"), Pal.H("7D8690"), Pal.H("C7C2B8"), Pal.H("5E6B78"), Pal.H("A86F57") };
+            Color wall = walls[r.Next(walls.Length)];
+            float h = 9f + (float)r.NextDouble() * 34f, d = 12f + (float)r.NextDouble() * 10f;
+            Vector3 c = p + new Vector3(sd * d * 0.5f, h * 0.5f, 0);
+            mb.Mat(0.3f, 0.1f);
+            Kit.Box(mb, Matrix4x4.Translate(c), new Vector3(d, h, w), wall);
+            Kit.Box(mb, Matrix4x4.Translate(c + new Vector3(0, h * 0.5f + 0.3f, 0)), new Vector3(d + 0.4f, 0.6f, w + 0.4f), wall * 0.85f);
+            // windows on the road side: glassy by day, some lit at night
+            float face = p.x - sd * 0.02f;
+            int floors = Mathf.FloorToInt((h - 3f) / 3.2f), cols = Mathf.Max(1, Mathf.FloorToInt((w - 1f) / 2.4f));
+            for (int f = 0; f < floors; f++)
+                for (int k = 0; k < cols; k++)
+                {
+                    float y = 3.6f + f * 3.2f, z = p.z - w * 0.5f + 1.2f + k * ((w - 2.4f) / Mathf.Max(1, cols - 1));
+                    if (cols == 1) z = p.z;
+                    bool lit = r.NextDouble() < 0.45;
+                    mb.Mat(0.92f, 0.3f);
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(face, y, z)), new Vector3(0.06f, 1.7f, 1.5f), lit ? new Color(1f, 0.85f, 0.55f, 0.55f) : Pal.H("2D3B4A"));
+                }
+            // shop front at street level
+            mb.Mat(0.9f, 0.2f);
+            Kit.Box(mb, Matrix4x4.Translate(new Vector3(face, 1.4f, p.z)), new Vector3(0.06f, 2.2f, w * 0.8f), new Color(0.75f, 0.9f, 1f, 0.6f));
+        }
+
+        static void Cactus(MB mb, Vector3 p, System.Random r)
+        {
+            Color g = Pal.H("4E7D3A");
+            mb.Mat(0.25f);
+            float h = 2.5f + (float)r.NextDouble() * 2.5f;
+            Kit.Tube(mb, Matrix4x4.Translate(p), 8, 0.3f, 0.26f, h, g);
+            Kit.Ball(mb, Matrix4x4.TRS(p + Vector3.up * h, Quaternion.identity, Vector3.one * 0.26f), 8, g);
             for (int sd = -1; sd <= 1; sd += 2)
             {
-                float x0 = roadW * 0.5f + 1.8f;
-                mb.Mat(0.08f, 0f, 0f, 1f);
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (x0 + 40f), -0.12f, 0), Quaternion.identity, Vector3.one), new Vector3(80f, 0.1f, L), v % 2 == 0 ? Grass : Grass2);
-                // guard rail (galvanised steel)
-                mb.Mat(0.62f, 0.85f);
-                float rx = sd * (x0 - 0.2f);
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(rx, 0.62f, 0), Quaternion.identity, Vector3.one), new Vector3(0.08f, 0.26f, L), Rail);
-                for (int p = 0; p < 10; p++)
-                    Kit.Box(mb, Matrix4x4.TRS(new Vector3(rx + sd * 0.08f, 0.35f, -half + 2f + p * 4f), Quaternion.identity, Vector3.one), new Vector3(0.12f, 0.7f, 0.12f), Post);
+                if (r.NextDouble() < 0.3) continue;
+                float y = h * (0.35f + (float)r.NextDouble() * 0.25f);
+                Kit.Box(mb, Matrix4x4.Translate(p + new Vector3(sd * 0.5f, y, 0)), new Vector3(0.7f, 0.36f, 0.36f), g);
+                Kit.Tube(mb, Matrix4x4.Translate(p + new Vector3(sd * 0.75f, y, 0)), 8, 0.18f, 0.16f, 1.2f, g);
             }
+        }
 
-            // street lamps on the right side (glow at night)
-            mb.Mat(0.55f, 0.8f);
-            for (int p = 0; p < 2; p++)
+        static void SnowPine(MB mb, Vector3 p, System.Random r)
+        {
+            float s = 1.1f + (float)r.NextDouble() * 0.9f;
+            mb.Mat(0.15f);
+            Kit.Cone(mb, Matrix4x4.TRS(p, Quaternion.identity, Vector3.one * s), 6, 0.28f, 0.2f, 1.1f, Pal.H("5D4037"), 0.1f, 1);
+            for (int i = 0; i < 3; i++)
             {
-                float z = -half + 10f + p * 20f;
-                float x = roadW * 0.5f + 1.4f;
-                Kit.Cone(mb, Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.identity, Vector3.one), 6, 0.1f, 0.08f, 6.5f, Post, 0.05f, p);
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(x - 0.9f, 6.45f, z), Quaternion.identity, Vector3.one), new Vector3(1.9f, 0.1f, 0.14f), Post);
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(x - 1.7f, 6.32f, z), Quaternion.identity, Vector3.one), new Vector3(0.5f, 0.12f, 0.3f), new Color(1f, 0.95f, 0.8f, 0.3f));
-                // light pool on the road
-                Color pool = new Color(1f, 0.85f, 0.5f, 0.14f);
-                Vector3 c = new Vector3(x - 3.5f, 0.03f, z);
-                for (int k = 0; k < 8; k++)
+                float y = 0.8f + i * 0.85f, rad = 1.5f - i * 0.38f;
+                var m = Matrix4x4.TRS(p + Vector3.up * y * s, Quaternion.Euler(0, i * 23, 0), Vector3.one * s);
+                Kit.Cone(mb, m, 7, rad, 0f, 1.5f, Pal.H("2F5D46"), 0.15f, i + 3);
+                mb.Mat(0.45f);
+                Kit.Cone(mb, m * Matrix4x4.Translate(Vector3.up * 0.55f), 7, rad * 0.66f, 0f, 1.0f, Pal.H("F3F6F9"), 0.04f, i + 9);
+                mb.Mat(0.15f);
+            }
+        }
+
+        static void Palm(MB mb, Vector3 p, System.Random r)
+        {
+            float h = 5f + (float)r.NextDouble() * 3f;
+            float lean = ((float)r.NextDouble() - 0.5f) * 0.25f;
+            mb.Mat(0.2f);
+            Vector3 cur = p;
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 next = p + new Vector3(lean * h * Mathf.Pow((i + 1) / 6f, 2f), h * (i + 1) / 6f, 0);
+                var dir = next - cur;
+                Kit.Tube(mb, Matrix4x4.TRS(cur, Quaternion.FromToRotation(Vector3.up, dir), Vector3.one), 7, 0.22f - i * 0.02f, 0.2f - i * 0.02f, dir.magnitude + 0.05f, Pal.H("8D6E4A"));
+                cur = next;
+            }
+            Color leaf = Pal.H("3F8F3A");
+            for (int k = 0; k < 7; k++)
+            {
+                float a = k * Mathf.PI * 2f / 7f + (float)r.NextDouble() * 0.3f;
+                Vector3 d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                Vector3 side = Vector3.Cross(d, Vector3.up) * 0.45f;
+                Vector3 mid = cur + d * 1.6f + Vector3.up * 0.25f, tip = cur + d * 3.0f + Vector3.down * 0.9f;
+                mb.Tri(Matrix4x4.identity, cur, mid + side, mid - side, leaf, Vector3.up);
+                mb.Tri(Matrix4x4.identity, mid + side, tip, mid - side, leaf * 0.9f, Vector3.up);
+            }
+        }
+
+        static void TunnelPiece(MB mb, MB gb, float roadW, float L, Kind kind)
+        {
+            float half = L * 0.5f, x0 = roadW * 0.5f + 1.8f, H = 7f;
+            // covered stretch (the portal sits in the middle of the in/out pieces)
+            float z0 = kind == Kind.TunnelIn ? 0f : -half, z1 = kind == Kind.TunnelOut ? 0f : half;
+            float len = z1 - z0, zc = (z0 + z1) * 0.5f;
+            Color wall = Pal.H("8E8F8C"), tile = Pal.H("D8D6CF");
+            mb.Mat(0.35f);
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 0.5f), H * 0.5f, zc)), new Vector3(1f, H, len), wall);
+                mb.Mat(0.6f);
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 - 0.02f), 2.2f, zc)), new Vector3(0.04f, 3.2f, len), tile); // tiled lower wall
+                mb.Mat(0.35f);
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 - 0.3f), 0.25f, zc)), new Vector3(0.6f, 0.5f, len), Concrete); // kerb
+            }
+            Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, H + 0.5f, zc)), new Vector3(roadW + 6f, 1f, len), Pal.H("6E6F6C"));
+            // ceiling light strips (always lit)
+            for (float z = z0 + 2f; z < z1; z += 6f)
+            {
+                mb.Mat(0.9f);
+                for (int sd = -1; sd <= 1; sd += 2)
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * 2.6f, H - 0.05f, z + 1.5f)), new Vector3(0.35f, 0.08f, 3f), new Color(1f, 0.92f, 0.7f, 0f));
+                Color pool = new Color(1f, 0.8f, 0.5f, 0.12f), edge = new Color(1f, 0.8f, 0.5f, 0f);
+                Vector3 c = new Vector3(0, 0.03f, z + 1.5f);
+                for (int k = 0; k < 10; k++)
                 {
-                    float a0 = k * Mathf.PI / 4f, a1 = (k + 1) * Mathf.PI / 4f;
-                    gb.Tri(Matrix4x4.identity, c, c + new Vector3(Mathf.Cos(a0) * 4f, 0, Mathf.Sin(a0) * 4f), c + new Vector3(Mathf.Cos(a1) * 4f, 0, Mathf.Sin(a1) * 4f), pool, Vector3.up);
+                    float a0 = k * Mathf.PI / 5f, a1 = (k + 1) * Mathf.PI / 5f;
+                    gb.TriC(c, c + new Vector3(Mathf.Cos(a0) * 6f, 0, Mathf.Sin(a0) * 3.5f), c + new Vector3(Mathf.Cos(a1) * 6f, 0, Mathf.Sin(a1) * 3.5f), pool, edge, edge);
                 }
-                Vector3 h = new Vector3(x - 1.7f, 6.2f, z);
-                Color halo = new Color(1f, 0.9f, 0.6f, 0.5f);
-                gb.Tri(Matrix4x4.identity, h + new Vector3(-0.7f, 0, 0), h + new Vector3(0.7f, 0, 0), h + new Vector3(0, -0.9f, 0), halo, Vector3.back);
             }
-
-            // scenery: trees, bushes, rocks, the odd house
-            mb.Mat(0.1f);
-            int props = 14 + r.Next(10);
-            for (int i = 0; i < props; i++)
+            if (kind == Kind.TunnelIn || kind == Kind.TunnelOut)
             {
-                int sd = r.NextDouble() < 0.5 ? -1 : 1;
-                float x = sd * (roadW * 0.5f + 4f + (float)r.NextDouble() * 34f);
-                float z = -half + (float)r.NextDouble() * L;
-                int seed = r.Next(10000);
-                var m = Matrix4x4.TRS(new Vector3(x, -0.08f, z), Quaternion.Euler(0, r.Next(360), 0), Vector3.one * (1.2f + (float)r.NextDouble() * 0.8f));
-                double k = r.NextDouble();
-                if (k < 0.4) Kit.PineTree(mb, m, seed);
-                else if (k < 0.72) Kit.RoundTree(mb, m, seed);
-                else if (k < 0.88) Kit.Bush(mb, m, seed);
-                else Kit.Rock(mb, m, seed, 1.2f);
+                // portal face and the hillside above it
+                float pz = kind == Kind.TunnelIn ? z0 : z1;
+                mb.Mat(0.3f);
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, H + 2.5f, pz)), new Vector3(roadW + 12f, 4f, 1.2f), Pal.H("7A7B78"));
+                for (int sd = -1; sd <= 1; sd += 2)
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 6f), (H + 4.5f) * 0.5f, pz)), new Vector3(10f, H + 4.5f, 1.2f), Pal.H("7A7B78"));
+                mb.Mat(0.08f);
+                float hz = kind == Kind.TunnelIn ? 20f : -20f;
+                Kit.Ico(mb, Matrix4x4.TRS(new Vector3(0, H + 2f, pz + hz), Quaternion.identity, new Vector3(48f, 13f, 20f)), 1, Pal.H("5E6B50"), 0.15f, 0.12f, 7);
+                // a stripe of chevrons over the entrance
+                mb.Mat(0.6f);
+                for (int k = -3; k <= 3; k++)
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(k * 1.6f, H + 0.9f, pz + (kind == Kind.TunnelIn ? -0.62f : 0.62f))), new Vector3(0.8f, 0.5f, 0.02f), k % 2 == 0 ? Yellow : Pal.H("222222"));
             }
-            if (v % 3 == 1) House(mb, new Vector3(-(roadW * 0.5f + 18f), 0, 4f), r);
-            if (v % 3 == 2) House(mb, new Vector3(roadW * 0.5f + 16f, 0, -8f), r);
+        }
 
-            body = mb.Build("road" + v);
-            glow = gb.Build("roadglow" + v);
+        static void BridgePiece(MB mb, MB gb, float roadW, float L, Kind kind, Biome biome)
+        {
+            float half = L * 0.5f, x0 = roadW * 0.5f + 1.8f;
+            mb.Mat(0.25f);
+            Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, -0.9f, 0)), new Vector3(roadW + 4.6f, 1.6f, L), Concrete); // deck
+            mb.Mat(0.92f);
+            Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, -14f, 0)), new Vector3(600f, 0.1f, L), biome == Biome.Coast ? Pal.H("2B7BA8") : Pal.H("356F8E")); // water
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                mb.Mat(0.35f);
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 0.2f), 0.5f, 0)), new Vector3(0.5f, 1.0f, L), Concrete); // parapet
+                mb.Mat(0.6f, 0.9f);
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 0.2f), 1.2f, 0)), new Vector3(0.08f, 0.08f, L), Rail);
+            }
+            if (kind == Kind.Bridge)
+            {
+                // a pier below and a cable tower with stays
+                mb.Mat(0.3f);
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, -8f, 0)), new Vector3(6f, 12f, 4f), Concrete);
+                mb.Mat(0.45f, 0.4f);
+                for (int sd = -1; sd <= 1; sd += 2)
+                {
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 1.2f), 11f, 0)), new Vector3(1.2f, 22f, 1.6f), Pal.H("C8483C"));
+                    for (int k = 1; k <= 4; k++)
+                        for (int dz = -1; dz <= 1; dz += 2)
+                        {
+                            Vector3 a = new Vector3(sd * (x0 + 1.2f), 21f - k * 1.2f, 0), b = new Vector3(sd * (x0 + 0.3f), 1.2f, dz * k * 4.6f);
+                            var dir = b - a;
+                            Kit.Box(mb, Matrix4x4.TRS((a + b) * 0.5f, Quaternion.LookRotation(dir), Vector3.one), new Vector3(0.06f, 0.06f, dir.magnitude), Pal.H("E0E0E0"));
+                        }
+                }
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, 21.5f, 0)), new Vector3(roadW + 8f, 1.2f, 1.6f), Pal.H("C8483C"));
+            }
+            else
+            {
+                // abutment and embankment back onto land
+                float ez = kind == Kind.BridgeIn ? -half + 6f : half - 6f;
+                mb.Mat(0.08f, 0f, 0f, 1f);
+                for (int sd = -1; sd <= 1; sd += 2)
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 40f), -0.12f, ez)), new Vector3(80f, 0.1f, 12f), Ground(biome, 0));
+                mb.Mat(0.3f);
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, -7f, ez + (kind == Kind.BridgeIn ? 6f : -6f))), new Vector3(roadW + 10f, 14f, 1.5f), Concrete);
+            }
         }
 
         static void House(MB mb, Vector3 p, System.Random r)
@@ -184,7 +571,6 @@ namespace Highway
             Color[] walls = { Pal.H("F5E6CA"), Pal.H("E8D5B9"), Pal.H("CFD8DC"), Pal.H("FFE0B2") };
             Color wall = walls[r.Next(walls.Length)];
             Kit.Box(mb, Matrix4x4.TRS(p + new Vector3(0, 2f, 0), Quaternion.identity, Vector3.one), new Vector3(7f, 4f, 6f), wall);
-            // roof (two slopes)
             Color roof = Pal.H("B5483B");
             for (int s = -1; s <= 1; s += 2)
                 Kit.Box(mb, Matrix4x4.TRS(p + new Vector3(0, 4.9f, s * 1.55f), Quaternion.Euler(s * 32f, 0, 0), Vector3.one), new Vector3(7.6f, 0.25f, 3.9f), roof);

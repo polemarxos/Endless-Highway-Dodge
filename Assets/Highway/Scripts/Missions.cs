@@ -102,6 +102,7 @@ namespace Highway
             PlayerPrefs.SetInt("m_tier_" + slot, Mathf.Min(Done / 2, 12));
             PlayerPrefs.SetInt("m_prog_" + slot, 0);
             PlayerPrefs.Save();
+            Achievements.Check("missions");
             return r;
         }
 

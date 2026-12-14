@@ -4,7 +4,7 @@
 
 A small Android endless driving game in Unity 6. You drive down a 3-lane highway, swipe to change lanes around the traffic, and pick up fuel cans before the tank runs out. The speed keeps going up.
 
-## Game (0.2.0, beta)
+## Game (0.3.0, beta)
 - **Swipe left/right** to change lanes. Traffic comes in rows, and there is always a lane you can reach.
 - **Fuel**: the tank drains as you drive (faster at high speed). Red fuel cans refill it. Run dry and you coast to a stop.
 - **Coins** in lines on the road, **near-miss bonus** for passing a car at the last moment, with combos.
@@ -12,6 +12,13 @@ A small Android endless driving game in Unity 6. You drive down a 3-lane highway
 - **Garage**: 6 upgrades (Fuel Tank, Handling, Shield, Magnet, Nitro, Fuel Finder), 5 cars with perks (Rookie, Cabbie +25% coins, Hauler survives one crash, Viper quicker and double near-miss coins, Volt 30% less fuel) and 10 paints.
 - **Missions**: 3 at a time, each finished one is replaced by a harder one. **Daily reward** with a 7-day streak.
 - **Day/night cycle** (headlights, street lamps) and **rain** (slippery, springy lane changes).
+- **Places**: countryside, city, coast, desert and a snowy pass (2.4 km each), joined by tunnels; bridges over water.
+- **Traffic**: cars, vans, trucks, tankers, buses, motorbikes, tractors, SUVs, pickups, police and ambulances. Some change lanes (indicators first) or brake (brake lights). Every move is checked so a lane always stays open.
+- **Road events**: roadworks closing a lane (cones and a barrier), emergency vehicles from behind (make way for coins). Horn button makes the car ahead move over.
+- **Damage**: surviving a hit dents the body, cracks the windscreen (driver's view) and adds smoke.
+- **Cars**: 9, each with perks, stat bars and a 40-second test drive. Looks: paint, rims (4 styles, 4 colours), spoilers, liveries, underglow, plate text.
+- **Awards**: 38 medals with coin rewards.
+- **Ghost race**: best runs are posted to the Agora server (MQTT, retained `bg/highway/ghost/<id>`); race any ghost or a friend's by code, on the same road seed.
 - **Two cameras**: chase camera or driver's view (dashboard, steering wheel).
 - **Graphics**: physically based shading (glossy paint, glass, chrome), real-time shadows and reflections, gradient sky with sun, stars and distant hills, textured and wet asphalt, bloom + tone mapping. A Low setting turns the expensive parts off.
 - **Sound**: live engine synthesis (RPM through a 6-speed gearbox, combustion pulses through resonant filters), tyre/wind/rain loops and layered effects.
@@ -39,8 +46,13 @@ A small Android endless driving game in Unity 6. You drive down a 3-lane highway
 ```
 Assets/Highway/Scripts/
   GameManager.cs     run flow: driving, traffic rows, pickups, power-ups, near misses, fuel, crashes, day/night, rain
-  GameManager.UI.cs  all screens and the HUD (IMGUI)
-  World.cs           the endless recycled road, scenery, street lamps
+  GameManager.UI.cs  shared UI kit, missions, settings, HUD, pause, results
+  GameManager.UI2.cs title, garage (cars, looks), ghost race, awards, HUD extras
+  GameManager.Traffic.cs  smart traffic, roadworks, emergency vehicles, horn, damage
+  GameManager.Ghost.cs    ghost recording, racing and the Agora server
+  Achievements.cs    the awards
+  Mqtt.cs            tiny MQTT client for the Agora server
+  World.cs           the endless road: biomes, tunnels, bridges, scenery, street lamps
   CarArt.cs          player cars and traffic models
   Missions.cs        rotating missions
   Visuals.cs         sky, sun, fog, shadows, reflection probe, hills, post-processing (PostFX)

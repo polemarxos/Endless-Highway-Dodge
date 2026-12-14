@@ -46,6 +46,13 @@ namespace Highway
             Add(mx.MultiplyPoint3x4(d), mx.MultiplyVector(nd).normalized, col);
         }
 
+        /// <summary>Flat triangle (normal up) with a colour per vertex, for soft glows.</summary>
+        public void TriC(Vector3 a, Vector3 b, Vector3 d, Color ca, Color cb, Color cd)
+        {
+            if (Vector3.Cross(b - a, d - a).y < 0f) { var tmp = b; b = d; d = tmp; var tc = cb; cb = cd; cd = tc; }
+            Add(a, Vector3.up, ca); Add(b, Vector3.up, cb); Add(d, Vector3.up, cd);
+        }
+
         void Add(Vector3 p, Vector3 nn, Color col)
         {
             t.Add(v.Count);
