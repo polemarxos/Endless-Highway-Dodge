@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace Highway
 {
-    /// <summary>All sound is synthesised at startup. No audio assets.</summary>
+    /// <summary>
+    /// Sound. The engine is synthesised live (EngineSynth: RPM, gears, combustion pulses through
+    /// resonant filters); effects are synthesised once at start with layered partials, noise and a short reverb.
+    /// </summary>
     public class Sfx : MonoBehaviour
     {
         public static Sfx I;
@@ -14,13 +17,16 @@ namespace Highway
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         AudioSource[] pool;
         int next;
-        AudioSource engine, rain, wind;
+        AudioSource rain, wind, road;
+        EngineSynth engine;
         readonly System.Random rng = new System.Random(11);
+
+        public int Gear => engine != null ? engine.gear : 1;
 
         void Awake()
         {
             I = this;
-            pool = new AudioSource[12];
+            pool = new AudioSource[14];
             for (int i = 0; i < pool.Length; i++)
             {
                 var s = gameObject.AddComponent<AudioSource>();
@@ -28,9 +34,19 @@ namespace Highway
                 pool[i] = s;
             }
             BuildAll();
-            engine = Loop("engine", 0f);
             rain = Loop("rain", 0f);
             wind = Loop("wind", 0f);
+            road = Loop("road", 0f);
+
+            var eg = new GameObject("Engine");
+            eg.transform.SetParent(transform, false);
+            var es = eg.AddComponent<AudioSource>();
+            es.playOnAwake = false;
+            es.loop = true;
+            es.clip = AudioClip.Create("silence", SR, 1, SR, false); // the synth adds its signal on top
+            es.volume = 1f;
+            engine = eg.AddComponent<EngineSynth>();
+            es.Play();
             ApplySettings();
         }
 
@@ -58,33 +74,70 @@ namespace Highway
             s.Play();
         }
 
-        /// <summary>Engine, wind and rain loops. speed01 0..1, running = in a run.</summary>
-        public void Drive(bool running, float speed01, bool nitro, float rainK, float dt)
+        /// <summary>Engine, road, wind and rain. speed in m/s.</summary>
+        public void Drive(bool running, float speed, bool nitro, float rainK, float dt)
         {
-            float ev = running && Save.Music ? 0.32f : 0f;
-            engine.volume = Mathf.MoveTowards(engine.volume, ev, dt * 1.5f);
-            engine.pitch = Mathf.Lerp(engine.pitch, 0.7f + speed01 * 0.9f + (nitro ? 0.35f : 0f), dt * 3f);
-            wind.volume = Mathf.MoveTowards(wind.volume, running ? 0.05f + speed01 * 0.18f + (nitro ? 0.15f : 0f) : 0f, dt);
-            rain.volume = Mathf.MoveTowards(rain.volume, rainK * 0.4f, dt * 0.5f);
+            engine.SetState(running && Save.Music, speed, nitro, running ? 1f : 0.35f);
+            float sp = Mathf.Clamp01(speed / 60f);
+            road.volume = Mathf.MoveTowards(road.volume, running ? 0.05f + sp * 0.22f : 0f, dt);
+            road.pitch = 0.7f + sp * 0.6f;
+            wind.volume = Mathf.MoveTowards(wind.volume, running ? sp * sp * 0.28f + (nitro ? 0.12f : 0f) : 0.02f, dt);
+            rain.volume = Mathf.MoveTowards(rain.volume, rainK * 0.45f, dt * 0.5f);
         }
 
-        // ---------- synthesis ----------
+        // ---------- synthesis helpers ----------
 
         float Noise() => (float)rng.NextDouble() * 2f - 1f;
 
-        AudioClip Make(string name, float seconds, Func<float, float, float> f)
+        AudioClip Make(string name, float seconds, Func<float, float, float> f, float reverb = 0f, bool loop = false)
         {
             int n = Mathf.Max(1, (int)(seconds * SR));
             var data = new float[n];
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)SR;
-                data[i] = Mathf.Clamp(f(t, t / seconds), -1f, 1f);
+                data[i] = f(t, t / seconds);
             }
+            if (reverb > 0f) Reverb(data, reverb);
+            if (loop) // crossfade the ends so the loop is seamless
+            {
+                int fade = Mathf.Min(n / 4, SR / 10);
+                for (int i = 0; i < fade; i++)
+                {
+                    float k = i / (float)fade;
+                    data[i] = data[i] * k + data[n - fade + i] * (1f - k);
+                }
+                Array.Resize(ref data, n - fade);
+                n -= fade;
+            }
+            float peak = 0f;
+            foreach (var x in data) peak = Mathf.Max(peak, Mathf.Abs(x));
+            if (peak > 0.98f) for (int i = 0; i < n; i++) data[i] *= 0.98f / peak;
             var c = AudioClip.Create(name, n, 1, SR, false);
             c.SetData(data, 0);
             clips[name] = c;
             return c;
+        }
+
+        /// <summary>Small room / outdoor slap reverb: a few damped comb filters.</summary>
+        static void Reverb(float[] d, float mix)
+        {
+            int[] delays = { 1557, 1617, 1491, 1422 };
+            var outp = new float[d.Length];
+            foreach (int dl in delays)
+            {
+                var buf = new float[dl];
+                int idx = 0; float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float y = buf[idx];
+                    lp = lp + (y - lp) * 0.45f;
+                    buf[idx] = d[i] + lp * 0.72f;
+                    idx = (idx + 1) % dl;
+                    outp[i] += y * 0.25f;
+                }
+            }
+            for (int i = 0; i < d.Length; i++) d[i] = d[i] * (1f - mix * 0.5f) + outp[i] * mix;
         }
 
         static float Env(float k, float attack, float release)
@@ -93,107 +146,229 @@ namespace Highway
             return Mathf.Pow(1f - Mathf.Clamp01((k - attack) / (1f - attack)), release);
         }
 
+        /// <summary>Struck metal / bell: inharmonic partials with their own decays.</summary>
+        static float Bell(float t, float f, float decay)
+        {
+            float[] ratio = { 1f, 2.76f, 5.4f, 8.93f };
+            float[] amp = { 1f, 0.5f, 0.25f, 0.12f };
+            float s = 0f;
+            for (int i = 0; i < 4; i++) s += Mathf.Sin(t * f * ratio[i] * TAU) * amp[i] * Mathf.Exp(-t * decay * (1f + i * 0.8f));
+            return s * 0.5f;
+        }
+
         void BuildAll()
         {
-            // engine loop: low buzzing harmonics, a whole number of cycles so it loops cleanly
-            float f0 = 55f;
-            Make("engine", 1f, (t, k) =>
+            // tyre roar on asphalt: band-limited noise with slow grain
+            float r1 = 0f, r2 = 0f;
+            Make("road", 2.2f, (t, k) =>
             {
-                float p = t * f0 * TAU;
-                float s = 0.5f * Mathf.Sin(p) + 0.3f * Mathf.Sin(2 * p + 0.4f) + 0.18f * Mathf.Sin(3 * p) + 0.1f * Mathf.Sin(5 * p + 1f);
-                s *= 0.8f + 0.2f * Mathf.Sin(t * TAU * 11f);
-                return s * 0.55f;
+                r1 += (Noise() - r1) * 0.08f;
+                r2 += (r1 - r2) * 0.3f;
+                return (r1 - r2) * 3.2f * (0.85f + 0.15f * Mathf.Sin(t * TAU * 3.7f));
+            }, 0f, true);
+
+            float rl = 0f, rh = 0f;
+            Make("rain", 2.5f, (t, k) =>
+            {
+                rl += (Noise() - rl) * 0.5f;
+                rh = Noise() - rl;
+                float drop = rng.NextDouble() < 0.004 ? Noise() * 0.5f : 0f;
+                return rl * 0.25f + rh * 0.12f + drop;
+            }, 0.2f, true);
+
+            float w1 = 0f, w2 = 0f;
+            Make("wind", 3f, (t, k) =>
+            {
+                w1 += (Noise() - w1) * 0.03f;
+                w2 += (w1 - w2) * 0.05f;
+                return (w1 - w2 * 0.5f) * 2.4f * (0.7f + 0.3f * Mathf.Sin(t * TAU * 0.6f));
+            }, 0f, true);
+
+            Make("coin", 0.55f, (t, k) =>
+            {
+                float a = t < 0.07f ? Bell(t, 1568f, 18f) : Bell(t - 0.07f, 2093f, 9f) + Bell(t, 1568f, 18f) * 0.4f;
+                return a * 0.45f;
+            }, 0.25f);
+
+            float gl = 0f;
+            Make("fuel", 0.7f, (t, k) =>
+            {
+                // liquid glugs + a cap click + a bright chime
+                float glugT = Mathf.Repeat(t, 0.11f);
+                float glug = Mathf.Sin(glugT * TAU * (260f + 400f * glugT)) * Mathf.Exp(-glugT * 30f) * (t < 0.42f ? 1f : 0f);
+                gl += (Noise() - gl) * 0.1f;
+                float chime = t > 0.38f ? Bell(t - 0.38f, 1318f, 7f) * 0.6f : 0f;
+                return (glug * 0.55f + gl * 0.15f * (1f - k)) + chime * 0.5f;
+            }, 0.2f);
+
+            float wl = 0f, wb = 0f;
+            Make("whoosh", 0.6f, (t, k) =>
+            {
+                // passing car: noise swept through a band, louder at the middle (doppler-ish)
+                float cut = 0.03f + 0.5f * Mathf.Pow(Mathf.Sin(k * Mathf.PI), 2f) * (k < 0.5f ? 1f : 0.6f);
+                wl += (Noise() - wl) * cut;
+                wb += (wl - wb) * 0.08f;
+                return (wl - wb) * Mathf.Pow(Mathf.Sin(k * Mathf.PI), 1.5f) * 1.6f;
             });
 
-            float lp = 0f;
-            Make("rain", 2f, (t, k) =>
+            Make("horn", 0.6f, (t, k) =>
             {
-                lp += (Noise() - lp) * 0.35f;
-                float drop = rng.NextDouble() < 0.0015 ? Noise() * 0.6f : 0f;
-                return (lp * 0.5f + drop) * Mathf.Min(1f, Mathf.Min(k, 1f - k) * 40f);
-            });
+                // two-tone car horn, buzzy then low-passed
+                float s = 0f;
+                foreach (float f in new[] { 415f, 523f })
+                    for (int h = 1; h <= 6; h++) s += Mathf.Sin(t * f * h * TAU + h) / h;
+                float env = Mathf.Clamp01(t * 40f) * (k > 0.8f ? (1f - k) / 0.2f : 1f);
+                return s * env * 0.11f * (t > 0.5f ? 0.4f : 1f);
+            }, 0.3f);
 
-            float lw = 0f;
-            Make("wind", 2f, (t, k) =>
+            float cl = 0f, cl2 = 0f;
+            Make("crash", 1.6f, (t, k) =>
             {
-                lw += (Noise() - lw) * 0.04f;
-                return lw * 2.2f * Mathf.Min(1f, Mathf.Min(k, 1f - k) * 40f);
-            });
+                // impact thump + crunching metal + scattering glass and debris
+                cl += (Noise() - cl) * (0.75f - 0.6f * k);
+                cl2 += (cl - cl2) * 0.2f;
+                float thump = Mathf.Sin(t * TAU * (70f - 30f * Mathf.Min(1f, t * 4f))) * Mathf.Exp(-t * 7f);
+                float metal = Bell(t, 311f, 5f) * 0.7f + Bell(Mathf.Max(0f, t - 0.05f), 457f, 7f) * 0.5f;
+                float glass = 0f;
+                if (t > 0.04f && rng.NextDouble() < 0.025 * Math.Exp(-t * 2.5)) glass = Noise() * 0.9f;
+                float debris = t > 0.25f && rng.NextDouble() < 0.004 * (1f - k) ? Noise() : 0f;
+                return thump * 1.0f + (cl - cl2) * Mathf.Exp(-t * 3.5f) * 1.6f + metal * Mathf.Exp(-t * 2f) * 0.6f + glass * 0.5f + debris * 0.4f;
+            }, 0.35f);
 
-            Make("coin", 0.18f, (t, k) =>
+            Make("power", 0.8f, (t, k) =>
             {
-                float f = k < 0.35f ? 1318f : 1760f;
-                return Mathf.Sin(t * f * TAU) * Env(k, 0.02f, 2f) * 0.35f;
-            });
+                float[] notes = { 523.25f, 659.25f, 783.99f, 1046.5f, 1318.5f };
+                float s = 0f;
+                for (int i = 0; i < notes.Length; i++)
+                {
+                    float st = i * 0.06f;
+                    if (t > st) s += Bell(t - st, notes[i], 5f) * 0.4f;
+                }
+                return s;
+            }, 0.4f);
 
-            Make("fuel", 0.45f, (t, k) =>
+            float sh = 0f;
+            Make("shield", 0.9f, (t, k) =>
             {
-                float f = 220f + 220f * k + 30f * Mathf.Sin(t * TAU * 18f);
-                return (Mathf.Sin(t * f * TAU) * 0.6f + Mathf.Sin(t * f * 2 * TAU) * 0.2f) * Env(k, 0.05f, 1.5f) * 0.45f;
-            });
+                sh += (Noise() - sh) * 0.6f;
+                float zap = Mathf.Sin(t * TAU * (1800f - 1400f * k)) * Mathf.Exp(-t * 6f);
+                return (zap * 0.5f + sh * Mathf.Exp(-t * 12f) * 0.5f + Bell(t, 880f, 6f) * 0.4f);
+            }, 0.4f);
 
-            float wl = 0f;
-            Make("whoosh", 0.5f, (t, k) =>
+            float nb = 0f;
+            Make("nitro", 1.3f, (t, k) =>
             {
-                float a = 0.02f + 0.4f * Mathf.Sin(k * Mathf.PI);
-                wl += (Noise() - wl) * a;
-                return wl * Mathf.Sin(k * Mathf.PI) * 0.9f;
-            });
+                // turbo whistle rising + exhaust burst
+                nb += (Noise() - nb) * 0.35f;
+                float whine = Mathf.Sin(t * TAU * (900f + 2200f * Mathf.Min(1f, t * 1.5f))) * 0.15f * Env(k, 0.1f, 1.5f);
+                float burst = nb * Env(k, 0.02f, 2.2f) * 0.8f;
+                float boom = Mathf.Sin(t * TAU * 55f) * Mathf.Exp(-t * 6f) * 0.6f;
+                return whine + burst + boom;
+            }, 0.25f);
 
-            Make("horn", 0.5f, (t, k) =>
+            Make("click", 0.07f, (t, k) => (Mathf.Sin(t * 1600f * TAU) * 0.6f + Mathf.Sin(t * 3200f * TAU) * 0.2f) * Mathf.Exp(-t * 70f) * 0.5f);
+
+            float sp = 0f;
+            Make("sputter", 1.6f, (t, k) =>
             {
-                float s = Mathf.Sign(Mathf.Sin(t * 392f * TAU)) * 0.5f + Mathf.Sign(Mathf.Sin(t * 494f * TAU)) * 0.5f;
-                return s * Env(k, 0.03f, 0.6f) * (k > 0.85f ? (1f - k) / 0.15f : 1f) * 0.16f;
-            });
+                // engine dying: misfires getting further apart
+                float rate = Mathf.Lerp(14f, 3f, k);
+                float ph = Mathf.Repeat(t * rate, 1f);
+                sp += (Noise() - sp) * 0.25f;
+                float pop = Mathf.Exp(-ph * 14f) * (rng.NextDouble() < 0.85 ? 1f : 0.2f);
+                return (Mathf.Sin(t * TAU * 48f) * 0.6f + sp * 0.8f) * pop * (1f - k) * 0.9f;
+            }, 0.2f);
 
-            float cl = 0f;
-            Make("crash", 1.1f, (t, k) =>
+            Make("buy", 0.6f, (t, k) => (Bell(t, 1046.5f, 8f) + (t > 0.08f ? Bell(t - 0.08f, 1568f, 7f) : 0f)) * 0.45f, 0.3f);
+
+            Make("mission", 1.1f, (t, k) =>
             {
-                cl += (Noise() - cl) * (0.6f - 0.5f * k);
-                float thump = Mathf.Sin(t * TAU * (90f - 50f * k)) * Mathf.Exp(-t * 9f);
-                float glass = rng.NextDouble() < 0.02 * (1f - k) ? Noise() : 0f;
-                return (cl * Mathf.Exp(-t * 4f) * 0.9f + thump * 0.8f + glass * 0.4f);
-            });
+                float[] notes = { 659.25f, 783.99f, 987.77f, 1318.5f };
+                float s = 0f;
+                for (int i = 0; i < notes.Length; i++)
+                {
+                    float st = i * 0.1f;
+                    if (t > st) s += Bell(t - st, notes[i], 4f) * 0.35f;
+                }
+                return s;
+            }, 0.4f);
+        }
+    }
 
-            Make("power", 0.5f, (t, k) =>
+    /// <summary>
+    /// Live engine sound. A 4-cylinder firing at rpm/30 Hz drives two resonators (exhaust body and
+    /// intake/induction), plus filtered noise for combustion roughness. RPM comes from road speed
+    /// through a 6-speed gearbox, with a quick dip on each upshift.
+    /// </summary>
+    public class EngineSynth : MonoBehaviour
+    {
+        public int gear = 1;
+        volatile float targetRpm = 900f, targetLoad = 0.3f, targetVol;
+        float rpm = 900f, load, vol, phase;
+        float b1x1, b1x2, b1y1, b1y2, b2x1, b2x2, b2y1, b2y2, lpN;
+        uint seed = 12345;
+        int sr = 44100;
+        float shiftT;
+
+        static readonly float[] Ratio = { 0f, 3.4f, 2.2f, 1.6f, 1.25f, 1.0f, 0.84f };
+        const float FinalDrive = 3.6f, WheelR = 0.33f;
+
+        void Awake() { sr = AudioSettings.outputSampleRate; }
+
+        public void SetState(bool on, float speed, bool nitro, float throttle)
+        {
+            // pick the gear like an automatic: shift up near 5800 rpm, down below 2200
+            float wheelRpm = speed / (2f * Mathf.PI * WheelR) * 60f;
+            float r = wheelRpm * Ratio[gear] * FinalDrive;
+            if (r > 5800f && gear < 6) { gear++; shiftT = 0.18f; }
+            else if (r < 2200f && gear > 1) gear--;
+            r = wheelRpm * Ratio[gear] * FinalDrive;
+            if (shiftT > 0f) { shiftT -= Time.deltaTime; r *= 0.88f; }
+            targetRpm = Mathf.Clamp(Mathf.Max(r, 900f), 900f, 7200f) * (nitro ? 1.06f : 1f);
+            targetLoad = shiftT > 0f ? 0.1f : Mathf.Clamp01(throttle * (nitro ? 1f : 0.75f));
+            targetVol = on ? 0.55f : 0f;
+            if (speed < 0.5f) gear = 1;
+        }
+
+        float Rand() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 8388608f - 1f; }
+
+        void OnAudioFilterRead(float[] data, int channels)
+        {
+            float tr = targetRpm, tl = targetLoad, tv = targetVol;
+            float dt = 1f / sr;
+            for (int i = 0; i < data.Length; i += channels)
             {
-                float[] notes = { 523f, 659f, 784f, 1047f };
-                int i = Mathf.Min(3, (int)(k * 4f));
-                return (Mathf.Sin(t * notes[i] * TAU) + 0.3f * Mathf.Sin(t * notes[i] * 2 * TAU)) * Env(k, 0.02f, 1.2f) * 0.3f;
-            });
+                rpm += (tr - rpm) * 0.0009f;
+                load += (tl - load) * 0.0006f;
+                vol += (tv - vol) * 0.0003f;
+                float fire = rpm / 30f;            // firing frequency (4 cylinders, 4-stroke)
+                phase += fire * dt;
+                if (phase >= 1f) phase -= 1f;
+                // combustion pulse: sharp attack, quick decay, slight cycle-to-cycle variation
+                float pulse = Mathf.Exp(-phase * 9f) * (1f + Rand() * 0.06f);
+                lpN += (Rand() - lpN) * 0.25f;
+                float exc = pulse + lpN * (0.12f + load * 0.25f);
 
-            Make("shield", 0.6f, (t, k) =>
-            {
-                float s = Mathf.Sin(t * 1200f * TAU) * Mathf.Sin(t * 37f * TAU) + Noise() * 0.3f;
-                return s * Env(k, 0.01f, 2.5f) * 0.4f;
-            });
+                // exhaust resonance ~ 2.2x firing, intake ~ 650 Hz bandpasses (RBJ biquads, recomputed cheaply)
+                float y1 = BP(exc, fire * 2.2f + 60f, 3.5f, ref b1x1, ref b1x2, ref b1y1, ref b1y2);
+                float y2 = BP(exc, 520f + rpm * 0.08f, 5f, ref b2x1, ref b2x2, ref b2y1, ref b2y2);
+                float s = y1 * (0.9f + load * 0.4f) + y2 * (0.25f + load * 0.5f) + pulse * 0.12f;
+                s = s / (1f + Mathf.Abs(s) * 0.6f); // gentle saturation
+                s *= vol;
+                for (int c = 0; c < channels; c++) data[i + c] += s;
+            }
+        }
 
-            Make("nitro", 0.9f, (t, k) =>
-            {
-                float f = 120f + 400f * k;
-                return (Mathf.Sin(t * f * TAU) * 0.4f + Noise() * 0.35f) * Env(k, 0.1f, 1f) * 0.5f;
-            });
-
-            Make("click", 0.06f, (t, k) => Mathf.Sin(t * 900f * TAU) * (1f - k) * 0.3f);
-
-            Make("sputter", 1.2f, (t, k) =>
-            {
-                float pulse = Mathf.Sin(t * TAU * (9f - 6f * k)) > 0.3f ? 1f : 0.1f;
-                return (Mathf.Sin(t * 70f * TAU) * 0.6f + Noise() * 0.3f) * pulse * (1f - k) * 0.5f;
-            });
-
-            Make("buy", 0.35f, (t, k) =>
-            {
-                float f = k < 0.5f ? 880f : 1320f;
-                return (Mathf.Sin(t * f * TAU) + 0.4f * Mathf.Sin(t * f * 1.5f * TAU)) * Env(k, 0.02f, 1.5f) * 0.25f;
-            });
-
-            Make("mission", 0.8f, (t, k) =>
-            {
-                float[] notes = { 659f, 784f, 988f, 1319f };
-                int i = Mathf.Min(3, (int)(k * 5f));
-                return Mathf.Sin(t * notes[i] * TAU) * Env(k, 0.02f, 1.5f) * 0.3f;
-            });
+        float BP(float x, float f, float q, ref float x1, ref float x2, ref float y1, ref float y2)
+        {
+            float w = 2f * Mathf.PI * Mathf.Min(f, sr * 0.45f) / sr;
+            float alpha = Mathf.Sin(w) / (2f * q);
+            float cw = Mathf.Cos(w);
+            float a0 = 1f + alpha;
+            float b0 = alpha / a0, b2 = -alpha / a0, a1 = -2f * cw / a0, a2 = (1f - alpha) / a0;
+            float y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1; x1 = x; y2 = y1; y1 = y;
+            return y * 2.2f;
         }
     }
 }

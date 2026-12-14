@@ -92,6 +92,9 @@ namespace Highway
         public static bool Sound { get => B("snd", true); set => SB("snd", value); }
         public static bool Music { get => B("eng", true); set => SB("eng", value); }
         public static bool Vibrate { get => B("vib", true); set => SB("vib", value); }
+        public static bool HighGraphics { get => B("gfx_high", true); set => SB("gfx_high", value); }
+        /// <summary>0 chase camera, 1 driver's view.</summary>
+        public static int CamMode { get => PlayerPrefs.GetInt("cam", 0); set { PlayerPrefs.SetInt("cam", value); PlayerPrefs.Save(); } }
         public static bool Tutorial { get => B("tut", false); set => SB("tut", value); }
 
         public static int Coins { get => PlayerPrefs.GetInt("coins", 0); set { PlayerPrefs.SetInt("coins", Mathf.Max(0, value)); PlayerPrefs.Save(); } }

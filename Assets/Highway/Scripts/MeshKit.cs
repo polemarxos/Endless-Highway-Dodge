@@ -8,37 +8,61 @@ namespace Highway
     /// vertices so faces stay crisp. Winding is fixed automatically from an "outward" hint,
     /// so primitives never show up inside-out.
     /// </summary>
+    /// <summary>
+    /// Mesh builder. Tri() makes flat faces (winding fixed from an "outward" hint); TriN() takes
+    /// explicit normals for smooth surfaces. Every vertex also carries the current material M
+    /// in UV1: x = smoothness, y = metallic, z = asphalt detail, w = grass detail.
+    /// Vertex colour alpha below 1 makes the surface glow (lights).
+    /// </summary>
     public class MB
     {
         readonly List<Vector3> v = new List<Vector3>();
         readonly List<Vector3> n = new List<Vector3>();
         readonly List<Color> c = new List<Color>();
+        readonly List<Vector4> m = new List<Vector4>();
         readonly List<int> t = new List<int>();
+
+        /// <summary>Material for the next triangles (smoothness, metallic, asphalt, grass).</summary>
+        public Vector4 M = new Vector4(0.12f, 0f, 0f, 0f);
+        public void Mat(float smooth, float metal = 0f, float asphalt = 0f, float grass = 0f) => M = new Vector4(smooth, metal, asphalt, grass);
 
         public int Count => v.Count;
 
-        public void Tri(Matrix4x4 m, Vector3 a, Vector3 b, Vector3 d, Color col, Vector3 outward)
+        public void Tri(Matrix4x4 mx, Vector3 a, Vector3 b, Vector3 d, Color col, Vector3 outward)
         {
             if (Vector3.Dot(Vector3.Cross(b - a, d - a), outward) < 0f) { var tmp = b; b = d; d = tmp; }
-            a = m.MultiplyPoint3x4(a); b = m.MultiplyPoint3x4(b); d = m.MultiplyPoint3x4(d);
+            a = mx.MultiplyPoint3x4(a); b = mx.MultiplyPoint3x4(b); d = mx.MultiplyPoint3x4(d);
             Vector3 nn = Vector3.Cross(b - a, d - a).normalized;
-            int i = v.Count;
-            v.Add(a); v.Add(b); v.Add(d);
-            n.Add(nn); n.Add(nn); n.Add(nn);
-            c.Add(col); c.Add(col); c.Add(col);
-            t.Add(i); t.Add(i + 1); t.Add(i + 2);
+            Add(a, nn, col); Add(b, nn, col); Add(d, nn, col);
+        }
+
+        /// <summary>Smooth triangle with per-vertex normals (object space after mx). Winding follows the normals.</summary>
+        public void TriN(Matrix4x4 mx, Vector3 a, Vector3 b, Vector3 d, Vector3 na, Vector3 nb, Vector3 nd, Color col)
+        {
+            Vector3 avg = na + nb + nd;
+            if (Vector3.Dot(Vector3.Cross(b - a, d - a), avg) < 0f) { var tmp = b; b = d; d = tmp; var tn = nb; nb = nd; nd = tn; }
+            Add(mx.MultiplyPoint3x4(a), mx.MultiplyVector(na).normalized, col);
+            Add(mx.MultiplyPoint3x4(b), mx.MultiplyVector(nb).normalized, col);
+            Add(mx.MultiplyPoint3x4(d), mx.MultiplyVector(nd).normalized, col);
+        }
+
+        void Add(Vector3 p, Vector3 nn, Color col)
+        {
+            t.Add(v.Count);
+            v.Add(p); n.Add(nn); c.Add(col); m.Add(M);
         }
 
         public Mesh Build(string name = "mesh")
         {
-            var m = new Mesh { name = name };
-            if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            m.SetVertices(v);
-            m.SetNormals(n);
-            m.SetColors(c);
-            m.SetTriangles(t, 0);
-            m.RecalculateBounds();
-            return m;
+            var mesh = new Mesh { name = name };
+            if (v.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(v);
+            mesh.SetNormals(n);
+            mesh.SetColors(c);
+            mesh.SetUVs(1, m);
+            mesh.SetTriangles(t, 0);
+            mesh.RecalculateBounds();
+            return mesh;
         }
     }
 
@@ -130,6 +154,44 @@ namespace Highway
                     if (r1 > 0.0001f) mb.Tri(m, Vector3.up * h, t0, t1, cc, Vector3.up);
                 }
             }
+        }
+
+        /// <summary>Smooth cylinder / frustum along local +Y (0..h), smooth side normals, flat caps.</summary>
+        public static void Tube(MB mb, Matrix4x4 m, int sides, float r0, float r1, float h, Color col, bool caps = true)
+        {
+            float slope = (r0 - r1) / Mathf.Max(h, 0.0001f);
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+                Vector3 d0 = new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1));
+                Vector3 n0 = (d0 + Vector3.up * slope).normalized, n1 = (d1 + Vector3.up * slope).normalized;
+                Vector3 b0 = d0 * r0, b1 = d1 * r0, t0 = d0 * r1 + Vector3.up * h, t1 = d1 * r1 + Vector3.up * h;
+                if (r0 > 0.0001f) mb.TriN(m, b0, b1, t0, n0, n1, n0, col);
+                if (r1 > 0.0001f) mb.TriN(m, b1, t1, t0, n1, n1, n0, col);
+                if (caps)
+                {
+                    if (r0 > 0.0001f) mb.Tri(m, Vector3.zero, b0, b1, col, Vector3.down);
+                    if (r1 > 0.0001f) mb.Tri(m, Vector3.up * h, t0, t1, col, Vector3.up);
+                }
+            }
+        }
+
+        /// <summary>Smooth sphere / ellipsoid (UV sphere).</summary>
+        public static void Ball(MB mb, Matrix4x4 m, int seg, Color col)
+        {
+            int rings = Mathf.Max(3, seg / 2);
+            for (int r = 0; r < rings; r++)
+                for (int s = 0; s < seg; s++)
+                {
+                    Vector3 P(int rr, int ss)
+                    {
+                        float th = Mathf.PI * rr / rings, ph = Mathf.PI * 2f * ss / seg;
+                        return new Vector3(Mathf.Sin(th) * Mathf.Cos(ph), Mathf.Cos(th), Mathf.Sin(th) * Mathf.Sin(ph));
+                    }
+                    Vector3 a = P(r, s), b = P(r, s + 1), c = P(r + 1, s), d = P(r + 1, s + 1);
+                    if (r > 0) mb.TriN(m, a, b, c, a, b, c, col);
+                    if (r < rings - 1) mb.TriN(m, b, d, c, b, d, c, col);
+                }
         }
 
         /// <summary>Axis-aligned box centred at the origin.</summary>

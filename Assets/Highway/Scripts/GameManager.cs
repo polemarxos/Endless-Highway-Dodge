@@ -77,8 +77,6 @@ namespace Highway
         {
             Instance = this;
             Application.targetFrameRate = 60;
-            QualitySettings.shadows = ShadowQuality.Disable;
-            QualitySettings.pixelLightCount = 2;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Input.multiTouchEnabled = false;
 
@@ -86,17 +84,17 @@ namespace Highway
             cam = Camera.main;
             if (cam == null) { cam = new GameObject("Main Camera").AddComponent<Camera>(); cam.tag = "MainCamera"; cam.gameObject.AddComponent<AudioListener>(); }
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.nearClipPlane = 0.3f; cam.farClipPlane = 260f;
+            cam.nearClipPlane = 0.3f; cam.farClipPlane = 480f;
             cam.fieldOfView = 62f;
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) l.gameObject.SetActive(false);
 
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = 70f;
             RenderSettings.fogEndDistance = 175f;
 
             world = new GameObject("World").AddComponent<World>();
+            new GameObject("Visuals").AddComponent<Visuals>().Init(cam);
             new GameObject("Sfx").AddComponent<Sfx>();
 
             BuildPickMeshes();
@@ -137,19 +135,114 @@ namespace Highway
             nitroFlame.AddComponent<MeshFilter>().sharedMesh = fb.Build("flame");
             nitroFlame.AddComponent<MeshRenderer>().sharedMaterial = World.GlowMat;
             nitroFlame.SetActive(false);
+
+            for (int i = 0; i < 4; i++)
+            {
+                var w = new GameObject("Wheel" + i);
+                w.transform.SetParent(player.transform, false);
+                w.AddComponent<MeshFilter>();
+                w.AddComponent<MeshRenderer>().sharedMaterial = World.Mat;
+                wheels[i] = w.transform;
+            }
+            cockpit = new GameObject("Cockpit");
+            cockpit.transform.SetParent(player.transform, false);
+            cockpit.AddComponent<MeshFilter>();
+            var cmr = cockpit.AddComponent<MeshRenderer>();
+            cmr.sharedMaterial = World.Mat;
+            cmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            steering = new GameObject("Steering").transform;
+            steering.SetParent(cockpit.transform, false);
+            steering.gameObject.AddComponent<MeshFilter>().sharedMesh = CarArt.SteeringWheel();
+            steering.gameObject.AddComponent<MeshRenderer>().sharedMaterial = World.Mat;
+            cockpit.SetActive(false);
+
+            headlight = new GameObject("Headlights").AddComponent<Light>();
+            headlight.transform.SetParent(player.transform, false);
+            headlight.transform.localPosition = new Vector3(0, 0.75f, 2.0f);
+            headlight.transform.localRotation = Quaternion.Euler(9f, 0, 0);
+            headlight.type = LightType.Spot;
+            headlight.spotAngle = 70f;
+            headlight.range = 55f;
+            headlight.intensity = 2.6f;
+            headlight.color = new Color(1f, 0.95f, 0.85f);
+            headlight.shadows = LightShadows.None;
+            headlight.enabled = false;
+
             RefreshPlayerCar();
+            SetLayer(player, PlayerLayer);
+        }
+
+        public const int PlayerLayer = 8;
+        readonly Transform[] wheels = new Transform[4];
+        GameObject cockpit; Transform steering; Light headlight;
+        Vector3 eyePos; float wheelR = 0.34f, wheelSpin;
+        public bool FirstPerson => Save.CamMode == 1;
+
+        static void SetLayer(GameObject g, int layer)
+        {
+            g.layer = layer;
+            foreach (Transform t in g.transform) SetLayer(t.gameObject, layer);
+        }
+
+        public void ToggleCamera()
+        {
+            Save.CamMode = 1 - Save.CamMode;
+            Toast(FirstPerson ? "Driver's view" : "Chase camera");
+        }
+
+        /// <summary>Shows the outside of the car or the cockpit, depending on the view.</summary>
+        void ApplyView(bool fp)
+        {
+            var mr = player.GetComponent<MeshRenderer>();
+            mr.shadowCastingMode = fp ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
+            foreach (var w in wheels) w.gameObject.SetActive(!fp);
+            cockpit.SetActive(fp);
         }
 
         public void RefreshPlayerCar()
         {
             int c = Save.Car;
             var mb = new MB();
-            CarArt.Build(mb, Cars.All[c].body, Save.PaintColor(c));
+            CarArt.Build(mb, Cars.All[c].body, Save.PaintColor(c), false);
             playerMF.sharedMesh = mb.Build("player");
+            BuildWheels(Cars.All[c].body);
+            var cb = new MB();
+            CarArt.Cockpit(cb, Cars.All[c].body, Save.PaintColor(c), out eyePos, out var wp);
+            cockpit.GetComponent<MeshFilter>().sharedMesh = cb.Build("cockpit");
+            steering.localPosition = wp;
+            steering.localRotation = Quaternion.Euler(-22f, 0, 0);
             var gb = new MB();
             CarArt.Glows(gb, Cars.All[c].body, true);
             playerGlow.GetComponent<MeshFilter>().sharedMesh = gb.Build("playerglow");
             pHalf = CarArt.HalfSize(Cars.All[c].body);
+        }
+
+        void BuildWheels(int body)
+        {
+            var ws = CarArt.Wheels(body);
+            wheelR = ws.r;
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                var mb = new MB();
+                CarArt.Wheel(mb, Matrix4x4.identity, ws.r, ws.w, sd);
+                var mesh = mb.Build("wheel");
+                for (int k = 0; k < 2; k++)
+                {
+                    var t = wheels[(sd < 0 ? 0 : 2) + k];
+                    t.GetComponent<MeshFilter>().sharedMesh = mesh;
+                    t.localPosition = new Vector3(sd * ws.track, ws.r, k == 0 ? ws.front : ws.back);
+                }
+            }
+        }
+
+        void SpinWheels(float move, float steer)
+        {
+            wheelSpin = Mathf.Repeat(wheelSpin + move / (wheelR * Mathf.PI * 2f) * 360f, 360f);
+            for (int i = 0; i < 4; i++)
+            {
+                bool front = i % 2 == 0;
+                wheels[i].localRotation = Quaternion.Euler(0, front ? steer : 0f, 0) * Quaternion.Euler(wheelSpin, 0, 0);
+            }
         }
 
         static Mesh Bubble()
@@ -284,7 +377,7 @@ namespace Highway
             else if (screen == Screen2.Over) { world.Scroll(0f); }
 
             bool running = screen == Screen2.Run;
-            Sfx.I.Drive(running && !crashed, Mathf.InverseLerp(StartSpeed, StartSpeed + MaxSpeedGain, speed), nitroT > 0f, screen == Screen2.Pause ? 0f : rainK, dt);
+            Sfx.I.Drive(running && !crashed && screen != Screen2.Pause, screen == Screen2.Run || screen == Screen2.Pause ? speed : 16f, nitroT > 0f, screen == Screen2.Pause ? 0f : rainK, dt);
             UpdatePopups(dt);
         }
 
@@ -314,7 +407,10 @@ namespace Highway
             player.transform.position = new Vector3(px, 0, 0);
             player.transform.rotation = Quaternion.identity;
             playerGlow.SetActive(nightOn);
+            headlight.enabled = nightOn;
             shieldBubble.SetActive(false); nitroFlame.SetActive(false);
+            ApplyView(false);
+            SpinWheels(16f * dt, 0f);
             rainK = Mathf.MoveTowards(rainK, 0f, dt * 0.3f);
             world.SetWet(rainK);
             ApplyTimeOfDay(1f, false);
@@ -323,12 +419,15 @@ namespace Highway
             Vector3 target = new Vector3(0, 1.0f, 0.4f);
             Vector3 pos;
             if (screen == Screen2.Garage)
-                pos = target + new Vector3(Mathf.Sin(a * 2.2f) * 6.2f, 2.2f, Mathf.Cos(a * 2.2f) * 6.2f);
+                pos = target + new Vector3(Mathf.Sin(a * 1.6f) * 7.4f, 2.4f, Mathf.Cos(a * 1.6f) * 7.4f);
             else
                 pos = target + new Vector3(Mathf.Sin(a) * 4.5f + 3.5f, 2.6f, 8.5f + Mathf.Cos(a) * 1.5f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, dt * 2.5f);
-            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(target + (screen == Screen2.Garage ? Vector3.zero : Vector3.up * 1.4f) - cam.transform.position), dt * 4f);
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, screen == Screen2.Garage ? 48f : 55f, dt * 3f);
+            // look below the car in the garage so it sits in the top half, above the panel
+            Vector3 lookAt = screen == Screen2.Garage ? target + Vector3.down * 2.1f : target + Vector3.up * 1.4f;
+            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(lookAt - cam.transform.position), dt * 4f);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, screen == Screen2.Garage ? 50f : 55f, dt * 3f);
+            cam.nearClipPlane = 0.3f;
         }
 
         float Difficulty => 1f - Mathf.Exp(-dist / 6000f);
@@ -401,7 +500,12 @@ namespace Highway
                 if (crashT > 1.4f) EndRun();
             }
 
-            shieldBubble.SetActive(shieldT > 0f && (shieldT > 2f || Mathf.Repeat(shieldT, 0.3f) > 0.15f));
+            SpinWheels(move, -pvx * 2.5f);
+            ApplyView(FirstPerson && !crashed);
+            headlight.enabled = nightOn;
+            var pf = cam.GetComponent<PostFX>();
+            if (pf != null) pf.nitro = Mathf.MoveTowards(pf.nitro, nitroT > 0f ? 1f : 0f, dt * 3f);
+            shieldBubble.SetActive(shieldT > 0f && (shieldT > 2f || Mathf.Repeat(shieldT, 0.3f) > 0.15f) && !FirstPerson);
             nitroFlame.SetActive(nitroT > 0f);
             if (nitroT > 0f) nitroFlame.transform.localScale = new Vector3(1f, 1f, 0.8f + Random.value * 0.5f);
 
@@ -810,25 +914,11 @@ namespace Highway
             if (rainK > 0.5f) rainM += m;
         }
 
-        static readonly Color SkyDay = Pal.H("8FD0F2"), SkyDusk = Pal.H("F49A6B"), SkyNight = Pal.H("0E1A33"), SkyRain = Pal.H("7C8B99");
-
         void ApplyTimeOfDay(float d, bool instant)
         {
             daylight = instant ? d : Mathf.MoveTowards(daylight, d, Time.deltaTime * 0.5f);
-            float dl = daylight;
-            Color sky = dl > 0.5f ? Color.Lerp(SkyDusk, SkyDay, (dl - 0.5f) * 2f) : Color.Lerp(SkyNight, SkyDusk, dl * 2f);
-            sky = Color.Lerp(sky, SkyRain * Mathf.Lerp(0.35f, 1f, dl), rainK * 0.7f);
-            cam.backgroundColor = sky;
-            RenderSettings.fogColor = sky;
-            RenderSettings.fogEndDistance = Mathf.Lerp(175f, 110f, rainK);
-            RenderSettings.fogStartDistance = Mathf.Lerp(70f, 25f, rainK);
-            RenderSettings.ambientLight = Color.Lerp(new Color(0.16f, 0.2f, 0.32f), new Color(0.55f, 0.58f, 0.62f), dl) * Mathf.Lerp(1f, 0.85f, rainK);
-            if (world.sun != null)
-            {
-                world.sun.intensity = Mathf.Lerp(0.18f, 1.05f, dl) * Mathf.Lerp(1f, 0.6f, rainK);
-                world.sun.color = Color.Lerp(Pal.H("8FA8FF"), dl < 0.8f ? Pal.H("FFC69A") : Pal.H("FFF4E0"), dl);
-            }
-            bool night = dl < 0.4f;
+            if (Visuals.I != null) Visuals.I.SetTime(daylight, rainK);
+            bool night = daylight < 0.45f;
             if (night != nightOn || instant)
             {
                 nightOn = night;
@@ -843,13 +933,26 @@ namespace Highway
         void UpdateCamera(float dt)
         {
             float sp01 = Mathf.InverseLerp(StartSpeed, StartSpeed + MaxSpeedGain, speed);
-            Vector3 pos = new Vector3(px * 0.55f, 5.0f - sp01 * 0.4f, -8.2f + sp01 * 0.6f);
-            Vector3 look = new Vector3(px * 0.35f, 0.8f, 12f);
             shake = Mathf.MoveTowards(shake, 0f, dt * 1.6f);
             Vector3 jitter = Random.insideUnitSphere * shake * 0.35f;
+            if (FirstPerson && !crashed)
+            {
+                // driver's eye: tied to the car, a little road buzz at speed
+                Vector3 buzz = new Vector3(0, Mathf.Sin(Time.time * 37f) * 0.004f * sp01, 0);
+                cam.transform.position = player.transform.TransformPoint(eyePos) + buzz + jitter * 0.3f;
+                cam.transform.rotation = player.transform.rotation * Quaternion.Euler(8.5f, 0, -tiltZ * 0.6f);
+                cam.nearClipPlane = 0.05f;
+                float fovF = 74f + sp01 * 5f + (nitroT > 0f ? 9f : 0f);
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovF, dt * 3f);
+                steering.localRotation = Quaternion.Euler(-22f, 0, pvx * 9f);
+                return;
+            }
+            cam.nearClipPlane = 0.3f;
+            Vector3 pos = new Vector3(px * 0.55f, 4.4f - sp01 * 0.4f, -8.0f + sp01 * 0.6f);
+            Vector3 look = new Vector3(px * 0.35f, 1.0f, 12f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, dt * 6f) + jitter;
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(look - cam.transform.position), dt * 8f);
-            float fov = 60f + sp01 * 6f + (nitroT > 0f ? 12f : 0f);
+            float fov = 58f + sp01 * 6f + (nitroT > 0f ? 12f : 0f);
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, dt * 3f);
         }
 

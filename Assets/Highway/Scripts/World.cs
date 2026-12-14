@@ -19,15 +19,16 @@ namespace Highway
         readonly List<GameObject> chunkGlows = new List<GameObject>();
         Mesh[] variantMesh, variantGlow;
         Material roadMat;
-        public Light sun;
 
         public static float LaneX(int lane) => (lane - 1) * Lane;
 
         public static void InitMaterials()
         {
             if (Mat != null) return;
-            var sh = Shader.Find("Highway/LowPoly");
+            Visuals.InitDetail();
+            var sh = Shader.Find("Highway/PBR");
             Mat = new Material(sh != null ? sh : Shader.Find("Diffuse")) { enableInstancing = true };
+            Mat.SetTexture("_Detail", Visuals.Detail);
             var g = Shader.Find("Highway/Glow");
             GlowMat = new Material(g != null ? g : Shader.Find("Sprites/Default"));
         }
@@ -53,11 +54,6 @@ namespace Highway
                 chunks.Add(go.transform);
                 Place(i, -ChunkLen * 1.5f + i * ChunkLen);
             }
-
-            sun = new GameObject("Sun").AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
-            sun.shadows = LightShadows.None;
         }
 
         void Place(int i, float z)
@@ -88,13 +84,13 @@ namespace Highway
 
         public void SetWet(float wet)
         {
-            roadMat.color = Color.Lerp(Color.white, new Color(0.62f, 0.68f, 0.8f), wet);
+            roadMat.SetFloat("_Wet", wet);
         }
 
         // ---------- building ----------
 
-        static readonly Color Asphalt = Pal.H("3A3D42"), Asphalt2 = Pal.H("34373B"), Line = Pal.H("F2F2F2"), Yellow = Pal.H("F6C445");
-        static readonly Color Shoulder = Pal.H("55585C"), Grass = Pal.H("5FA445"), Grass2 = Pal.H("519636"), Rail = Pal.H("B8BEC4"), Post = Pal.H("7D838A");
+        static readonly Color Asphalt = Pal.H("4A4D52"), Asphalt2 = Pal.H("46494D"), Line = Pal.H("E8E8E4"), Yellow = Pal.H("E9B83A");
+        static readonly Color Shoulder = Pal.H("5E6064"), Grass = Pal.H("5E8E3E"), Grass2 = Pal.H("57873A"), Rail = Pal.H("B8BEC4"), Post = Pal.H("7D838A");
 
         void BuildVariant(int v, out Mesh body, out Mesh glow)
         {
@@ -105,12 +101,15 @@ namespace Highway
             float roadW = Lane * 3f;
 
             // asphalt in two shades of strips
+            mb.Mat(0.22f, 0f, 1f, 0f);
             for (int s = 0; s < 4; s++)
                 Kit.Box(mb, Matrix4x4.TRS(new Vector3(0, -0.05f, -half + L * 0.125f + s * L * 0.25f), Quaternion.identity, Vector3.one), new Vector3(roadW, 0.1f, L * 0.25f), s % 2 == 0 ? Asphalt : Asphalt2);
             // shoulders
+            mb.Mat(0.15f, 0f, 1f, 0f);
             for (int sd = -1; sd <= 1; sd += 2)
                 Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (roadW * 0.5f + 0.9f), -0.06f, 0), Quaternion.identity, Vector3.one), new Vector3(1.8f, 0.1f, L), Shoulder);
-            // edge lines
+            // edge lines (painted, slightly glossy)
+            mb.Mat(0.45f, 0f, 0.35f, 0f);
             for (int sd = -1; sd <= 1; sd += 2)
                 Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (roadW * 0.5f - 0.15f), 0.005f, 0), Quaternion.identity, Vector3.one), new Vector3(0.16f, 0.02f, L), sd < 0 ? Yellow : Line);
             // dashed lane lines
@@ -125,8 +124,10 @@ namespace Highway
             for (int sd = -1; sd <= 1; sd += 2)
             {
                 float x0 = roadW * 0.5f + 1.8f;
+                mb.Mat(0.08f, 0f, 0f, 1f);
                 Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (x0 + 40f), -0.12f, 0), Quaternion.identity, Vector3.one), new Vector3(80f, 0.1f, L), v % 2 == 0 ? Grass : Grass2);
-                // guard rail
+                // guard rail (galvanised steel)
+                mb.Mat(0.62f, 0.85f);
                 float rx = sd * (x0 - 0.2f);
                 Kit.Box(mb, Matrix4x4.TRS(new Vector3(rx, 0.62f, 0), Quaternion.identity, Vector3.one), new Vector3(0.08f, 0.26f, L), Rail);
                 for (int p = 0; p < 10; p++)
@@ -134,13 +135,14 @@ namespace Highway
             }
 
             // street lamps on the right side (glow at night)
+            mb.Mat(0.55f, 0.8f);
             for (int p = 0; p < 2; p++)
             {
                 float z = -half + 10f + p * 20f;
                 float x = roadW * 0.5f + 1.4f;
                 Kit.Cone(mb, Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.identity, Vector3.one), 6, 0.1f, 0.08f, 6.5f, Post, 0.05f, p);
                 Kit.Box(mb, Matrix4x4.TRS(new Vector3(x - 0.9f, 6.45f, z), Quaternion.identity, Vector3.one), new Vector3(1.9f, 0.1f, 0.14f), Post);
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(x - 1.7f, 6.32f, z), Quaternion.identity, Vector3.one), new Vector3(0.5f, 0.12f, 0.3f), Pal.H("FFF3C4"));
+                Kit.Box(mb, Matrix4x4.TRS(new Vector3(x - 1.7f, 6.32f, z), Quaternion.identity, Vector3.one), new Vector3(0.5f, 0.12f, 0.3f), new Color(1f, 0.95f, 0.8f, 0.3f));
                 // light pool on the road
                 Color pool = new Color(1f, 0.85f, 0.5f, 0.14f);
                 Vector3 c = new Vector3(x - 3.5f, 0.03f, z);
@@ -155,6 +157,7 @@ namespace Highway
             }
 
             // scenery: trees, bushes, rocks, the odd house
+            mb.Mat(0.1f);
             int props = 14 + r.Next(10);
             for (int i = 0; i < props; i++)
             {
