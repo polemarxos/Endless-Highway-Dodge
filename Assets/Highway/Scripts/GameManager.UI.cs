@@ -324,7 +324,7 @@ namespace Highway
         {
             Fill(new Rect(0, 0, VW, VH), new Color(0.02f, 0.03f, 0.05f, 0.55f));
             Header("SETTINGS", () => screen = Screen2.Title);
-            var p = new Rect(24, TopInset + 140, VW - 48, 926);
+            var p = new Rect(24, TopInset + 140, VW - 48, 1022);
             Panel(p, 28);
             float y = p.y + 20, rh = 96;
             SettingRow(p, ref y, rh, "sound", "Sound", Save.Sound, v => { Save.Sound = v; Sfx.I.ApplySettings(); });
@@ -343,6 +343,10 @@ namespace Highway
             RowLabel(p, y, rh, "star", "Graphics");
             int g = Segmented(new Rect(p.xMax - 330, y + 14, 306, rh - 28), new[] { "HIGH", "LOW" }, Save.HighGraphics ? 0 : 1);
             if ((g == 0) != Save.HighGraphics) { Save.HighGraphics = g == 0; Visuals.I.ApplyQuality(); }
+            y += rh;
+            Fill(new Rect(p.x + 24, y, p.width - 48, 2), Line);
+            RowLabel(p, y, rh, "hand", "Tutorial");
+            if (Btn(new Rect(p.xMax - 220, y + 16, 196, rh - 32), Save.Tutorial ? "REPLAY" : "NEXT RUN", Slate, null, 22, Save.Tutorial, 16)) { Save.Tutorial = false; Toast("The tutorial plays on your next run"); }
             y += rh;
             Fill(new Rect(p.x + 24, y, p.width - 48, 2), Line);
             RowLabel(p, y, rh, "gift", "Cloud save");
@@ -440,6 +444,7 @@ namespace Highway
                 Txt(new Rect(sp.x / ui - 300, (Screen.height - sp.y) / ui - 30, 600, 60), p.text, Mathf.RoundToInt(40 * sc), c, TextAnchor.MiddleCenter, F.Title, 0.7f);
             }
 
+            TutorialUI();
             if (tutorialT > 0f && !crashed)
             {
                 float a = Mathf.Clamp01(tutorialT);

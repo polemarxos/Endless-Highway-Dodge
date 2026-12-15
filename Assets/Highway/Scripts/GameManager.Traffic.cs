@@ -49,7 +49,7 @@ namespace Highway
         {
             c.type = type; c.lane = lane; c.laneTo = -1; c.half = CarArt.HalfSize(type);
             c.threat = c.passedMid = c.overtaken = c.flying = c.cone = c.decor = c.emergency = c.gaveWay = false;
-            c.cop = c.police = c.oncoming = c.ice = false;
+            c.cop = c.police = c.oncoming = c.ice = c.rival = c.solid = false;
             c.t.GetComponent<MeshRenderer>().sharedMaterial = World.Mat;
             c.t.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             c.laneT = 0f; c.signalT = 0f; c.brakeT = 0f; c.spd = TrafficSpeed; c.blockT = 0f; c.thinkT = Random.Range(0.5f, 2f);
@@ -131,7 +131,7 @@ namespace Highway
                 Mark(la, z - c.half.x - m, z + c.half.x + m);
                 Mark(lb, z - c.half.x - m, z + c.half.x + m);
             }
-            for (int k = 0; k <= n; k++) if (blocked[k] == 7) return false;
+            for (int k = 0; k <= n; k++) if ((blocked[k] & 0x38) == 0x38) return false; // your side (lanes 3-5) must keep an opening
             return true;
         }
 
@@ -155,6 +155,8 @@ namespace Highway
             float z = c.t.position.z;
             if (c.cop) { PoliceAI(c, dt); return; }
             if (c.emergency) { EmergencyAI(c, dt); return; }
+            if (c.rival) { RivalAI(c, dt); return; }
+            if (TollTraffic(c, dt)) return;
 
             // lane change in progress: signal first, then move across
             if (c.Changing)
@@ -194,7 +196,7 @@ namespace Highway
             {
                 int dir = Random.value < 0.5f ? -1 : 1;
                 int nl = c.lane + dir;
-                if (nl < 0 || nl > 2) nl = c.lane - dir;
+                if (nl < 3 || nl > 5) nl = c.lane - dir;
                 if (nl == LaneBlockedAt(z)) return;
                 if (!LaneClear(c, nl, z - c.half.x - 8f, z + c.half.x + 8f)) return;
                 if (!Passable(c, c.lane, nl, 0f)) return;
@@ -239,7 +241,7 @@ namespace Highway
             foreach (int dir in Random.value < 0.5f ? new[] { -1, 1 } : new[] { 1, -1 })
             {
                 int nl = best.lane + dir;
-                if (nl < 0 || nl > 2 || nl == LaneBlockedAt(bz)) continue;
+                if (nl < 3 || nl > 5 || nl == LaneBlockedAt(bz)) continue;
                 float z = best.t.position.z;
                 if (!LaneClear(best, nl, z - best.half.x - 6f, z + best.half.x + 6f)) continue;
                 if (!Passable(best, best.lane, nl, 0f)) continue;
@@ -304,7 +306,7 @@ namespace Highway
                 go.AddComponent<MeshRenderer>().sharedMaterial = World.Mat;
                 c = new Car { t = go.transform, glow = Child(go, "Glow"), brake = Child(go, "Brake"), indL = Child(go, "IndL"), indR = Child(go, "IndR") };
             }
-            ResetCar(c, CarArt.Sedan, Mathf.Clamp(Mathf.RoundToInt(pos.x / World.Lane) + 1, 0, 2));
+            ResetCar(c, CarArt.Sedan, World.LaneOf(pos.x));
             c.half = half;
             c.cone = !decor; c.decor = decor; c.spd = 0f;
             c.t.GetComponent<MeshFilter>().sharedMesh = mesh;
@@ -325,14 +327,13 @@ namespace Highway
         void StartRoadworks()
         {
             BuildEventMeshes();
-            rwLane = Random.value < 0.4f ? 0 : Random.value < 0.67f ? 2 : 1;
+            rwLane = 3 + (Random.value < 0.4f ? 0 : Random.value < 0.67f ? 2 : 1);
             rwStart = dist + SpawnZ + 60f;
             rwEnd = rwStart + Random.Range(180f, 260f);
-            string which = rwLane == 0 ? "LEFT" : rwLane == 2 ? "RIGHT" : "MIDDLE";
+            string which = rwLane == 3 ? "LEFT" : rwLane == 5 ? "RIGHT" : "MIDDLE";
             ShowEvent("ROADWORKS AHEAD: " + which + " LANE CLOSED", 4f);
             // warning sign on the roadside, then barrier and cones
-            float side = rwLane == 0 ? -1f : 1f;
-            SpawnStatic(signMesh, new Vector3(side * (World.Lane * 1.5f + 1.3f), 0, rwStart - dist - 60f), true, Vector2.one);
+            SpawnStatic(signMesh, new Vector3(World.Lane * 3f + 1.3f, 0, rwStart - dist - 60f), true, Vector2.one);
             float x = World.LaneX(rwLane);
             SpawnStatic(barrierMesh, new Vector3(x, 0, rwStart - dist), false, new Vector2(0.3f, 1.3f));
             for (float a = rwStart + 6f; a < rwEnd; a += 7f)
@@ -356,8 +357,8 @@ namespace Highway
 
         void StartEmergency()
         {
-            emergencyLane = Mathf.Clamp(targetLane + (Random.value < 0.5f ? 0 : (Random.value < 0.5f ? -1 : 1)), 0, 2);
-            if (emergencyLane == rwLane) emergencyLane = 1;
+            emergencyLane = Mathf.Clamp(targetLane + (Random.value < 0.5f ? 0 : (Random.value < 0.5f ? -1 : 1)), 3, 5);
+            if (emergencyLane == rwLane) emergencyLane = 4;
             emergencyWarn = 2.5f;
             ShowEvent(Random.value < 0.5f ? "AMBULANCE BEHIND YOU: MAKE WAY!" : "POLICE BEHIND YOU: MAKE WAY!", 3f);
         }
@@ -388,7 +389,7 @@ namespace Highway
                 foreach (int dir in new[] { -1, 1 })
                 {
                     int nl = c.lane + dir;
-                    if (nl < 0 || nl > 2 || nl == LaneBlockedAt(z)) continue;
+                    if (nl < 3 || nl > 5 || nl == LaneBlockedAt(z)) continue;
                     if (Mathf.Abs(World.LaneX(nl) - px) < 2f && z > -12f && z < 8f) continue; // don't cut into the player
                     if (!LaneClear(c, nl, z - c.half.x - 5f, z + c.half.x + 22f)) continue;
                     c.laneTo = nl; c.laneT = 0f; c.signalT = 0f;
@@ -416,7 +417,7 @@ namespace Highway
                     foreach (int dir in Random.value < 0.5f ? new[] { -1, 1 } : new[] { 1, -1 })
                     {
                         int nl = c.lane + dir;
-                        if (nl < 0 || nl > 2 || nl == LaneBlockedAt(z)) continue;
+                        if (nl < 3 || nl > 5 || nl == LaneBlockedAt(z)) continue;
                         if (Mathf.Abs(World.LaneX(nl) - World.LaneX(targetLane)) < 1f) continue;
                         if (!LaneClear(c, nl, z - c.half.x - 4f, z + c.half.x + 30f)) continue;
                         c.laneTo = nl; c.laneT = 0f; c.signalT = 0f;

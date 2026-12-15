@@ -172,7 +172,13 @@ namespace Highway
                 tag = "POLICE CHASE  " + Mathf.CeilToInt(Mathf.Max(0f, 25f - chaseT)) + "s";
                 tc = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f ? new Color(0.85f, 0.12f, 0.12f, 0.9f) : new Color(0.15f, 0.35f, 1f, 0.9f);
             }
-            else if (InTwoWayAbs(dist)) { tag = "TWO-WAY  ·  COINS x2"; tc = new Color(0.85f, 0.55f, 0.05f, 0.9f); }
+            else if (rival != null && !rivalDone && rival.t.gameObject.activeSelf)
+            {
+                float rz = rival.t.position.z;
+                tag = (rz > 0f ? "RIVAL " + Mathf.RoundToInt(rz) + " M AHEAD" : "RIVAL " + Mathf.RoundToInt(-rz) + " M BEHIND") + "  ·  FINISH " + Mathf.Max(0, Mathf.RoundToInt(rivalFinishAbs - dist)) + " M";
+                tc = rz > 0f ? new Color(0.43f, 0.16f, 0.85f, 0.92f) : new Color(0.1f, 0.55f, 0.3f, 0.92f);
+            }
+            else if (OnOncoming) { tag = "ONCOMING SIDE  ·  COINS x2"; tc = new Color(0.85f, 0.45f, 0.05f, 0.92f); }
             else if (route > 0) { tag = "RISKY ROUTE  ·  COINS x2"; tc = new Color(0.75f, 0.12f, 0.12f, 0.9f); }
             else if (route < 0) { tag = "SAFE ROUTE"; tc = new Color(0.1f, 0.5f, 0.25f, 0.9f); }
             else if (daily) { tag = "DAILY  ·  " + Daily.RuleNames[(int)Daily.TodayRule].ToUpper(); tc = new Color(0.06f, 0.46f, 0.43f, 0.9f); }

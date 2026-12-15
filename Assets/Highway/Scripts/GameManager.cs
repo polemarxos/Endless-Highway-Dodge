@@ -26,7 +26,7 @@ namespace Highway
         MeshFilter playerMF;
         GameObject playerGlow, shieldBubble, nitroFlame;
         Vector2 pHalf;
-        int targetLane = 1;
+        int targetLane = 4;
         float px, pvx, tiltZ, spinY;
 
         // ---------- run state ----------
@@ -54,7 +54,7 @@ namespace Highway
         class Car
         {
             public Transform t; public int type; public Vector2 half; public int lane, laneTo = -1;
-            public bool threat, passedMid, overtaken, flying, cone, decor, emergency, gaveWay, cop, police, oncoming, ice;
+            public bool threat, passedMid, overtaken, flying, cone, decor, emergency, gaveWay, cop, police, oncoming, ice, rival, solid;
             public float laneT, signalT, brakeT, spd = TrafficSpeed, blockT, thinkT;
             public Vector3 vel, spin; public GameObject glow, brake, indL, indR;
             public bool Changing => laneTo >= 0;
@@ -84,6 +84,7 @@ namespace Highway
             Input.multiTouchEnabled = false;
 
             Prefs.Scan();
+            px = World.LaneX(4);
             World.InitMaterials();
             cam = Camera.main;
             if (cam == null) { cam = new GameObject("Main Camera").AddComponent<Camera>(); cam.tag = "MainCamera"; cam.gameObject.AddComponent<AudioListener>(); }
@@ -394,19 +395,21 @@ namespace Highway
             nextCoins = 60f; nextFuel = Upgrades.FuelGap * 0.8f; nextPower = 450f + Random.value * 300f;
             lastFuelAt = 0f; bestStretch = 0f; nightM = rainM = 0f;
             savesUsed = 0; crashed = outOfFuel = false; endReason = "";
-            targetLane = 1; px = 0f; pvx = 0f; tiltZ = 0f; spinY = 0f; yaw = 0f; lastSpeed = StartSpeed; freeMask = 7; lastRow.Clear();
+            targetLane = 4; px = World.LaneX(4); pvx = 0f; tiltZ = 0f; spinY = 0f; yaw = 0f; lastSpeed = StartSpeed;
+            freeMask[0] = freeMask[1] = 7; lastRow[0].Clear(); lastRow[1].Clear(); sideRowT[0] = 2.5f; sideRowT[1] = 1.2f;
             raining = false; rainK = 0f; nextRainCheck = 1400f + Random.value * 600f;
             repFuel = repPower = repOver = repCoins = 0; repNight = repRain = 0f; mTick = 0f;
             newBest = false;
             Missions.StartRun();
-            tutorialT = Save.Tutorial || test ? 0f : 7f;
-            Save.Tutorial = true;
+            tutorialT = 0f;
+            StartTutorial(!Save.Tutorial && !test && race == null && !dailyRun && !shots);
             Sfx.I.Play("click");
         }
 
         void ClearRun()
         {
             Time.timeScale = 1f;
+            targetLane = 4; px = World.LaneX(4); pvx = 0f;
             ClearBits();
             foreach (var c in cars) { c.t.gameObject.SetActive(false); carPool.Add(c); }
             cars.Clear();
@@ -548,6 +551,7 @@ namespace Highway
         void RunUpdate(float dt)
         {
             if (tutorialT > 0f) tutorialT -= dt;
+            TutorialTick(dt);
             HandleInput();
 
             // ----- speed and fuel -----
@@ -626,11 +630,15 @@ namespace Highway
             // ----- spawning -----
             if (!crashed && !outOfFuel)
             {
-                rowT -= dt;
-                if (rowT <= 0f)
+                for (int side = 0; side < 2; side++)
                 {
-                    SpawnRow();
-                    rowT = Mathf.Lerp(1.25f, 0.62f, Difficulty) * Random.Range(0.85f, 1.25f) * RowMul;
+                    sideRowT[side] -= dt;
+                    if (sideRowT[side] > 0f) continue;
+                    SpawnRow(side);
+                    if (sideRowT[side] > 0f) continue; // waiting for room
+                    sideRowT[side] = side == 1
+                        ? Mathf.Lerp(1.25f, 0.62f, Difficulty) * Random.Range(0.85f, 1.25f) * RowMul
+                        : Mathf.Lerp(2.4f, 1.2f, Difficulty) * Random.Range(0.8f, 1.3f) * RowMul;
                 }
             }
 
@@ -670,10 +678,10 @@ namespace Highway
             {
                 // tilt: the phone's left/right tilt picks the lane (with a little hysteresis)
                 float ax = Input.acceleration.x;
+                // tilt picks one of six lanes; a lane needs a clear margin before it changes (no flicker)
+                float f = Mathf.Clamp((ax + 0.42f) / 0.84f, 0f, 0.999f) * World.Lanes;
                 int want = targetLane;
-                if (ax < -0.2f) want = 0;
-                else if (ax > 0.2f) want = 2;
-                else if (Mathf.Abs(ax) < 0.12f) want = 1;
+                if (f < targetLane - 0.15f || f > targetLane + 1.15f) want = Mathf.Clamp(Mathf.FloorToInt(f), 0, World.Lanes - 1);
                 if (want != targetLane) Steer(want > targetLane ? 1 : -1);
                 return;
             }
@@ -691,52 +699,65 @@ namespace Highway
             if (Mathf.Abs(dx) > th && Mathf.Abs(dx) > Mathf.Abs(pos.y - touchStart.y))
             {
                 Steer(dx > 0 ? 1 : -1);
-                touchStart = pos; // allow a second lane change in the same drag
+                touchActive = false; // one lane per swipe: a long swipe used to count twice
             }
         }
 
         void Steer(int dir)
         {
-            int nl = Mathf.Clamp(targetLane + dir, 0, 2);
+            int nl = Mathf.Clamp(targetLane + dir, 0, World.Lanes - 1);
             if (nl == targetLane) { shake = Mathf.Max(shake, 0.08f); return; }
             targetLane = nl;
+            tutLanes++;
         }
 
         // ---------- traffic ----------
 
-        int freeMask = 7;                 // lanes the player may be in after the last row (bit per lane)
-        readonly List<Car> lastRow = new List<Car>();
+        // Traffic comes in rows, separately on each side of the road (side 1 = your way, lanes 3-5;
+        // side 0 = oncoming, lanes 0-2). Each side keeps the old three-lane rule, so staying on one
+        // side always leaves a way through. freeMask is per side, in local lanes 0-2.
+        readonly int[] freeMask = { 7, 7 };
+        readonly List<Car>[] lastRow = { new List<Car>(), new List<Car>() };
+        readonly float[] sideRowT = { 2f, 1.2f };
+        const float OncomingSpeed = -15f;
 
-        /// <summary>Front edge (z) of the last row's cars, so a long bus never overlaps the next row.</summary>
-        float LastRowFront()
+        /// <summary>Front edge (z) of a side's last row, so a long bus never overlaps the next row.</summary>
+        float LastRowFront(int side)
         {
             float f = float.MinValue;
-            foreach (var c in lastRow) if (!c.flying && c.t.gameObject.activeSelf) f = Mathf.Max(f, c.t.position.z + c.half.x);
+            foreach (var c in lastRow[side]) if (!c.flying && c.t.gameObject.activeSelf) f = Mathf.Max(f, c.t.position.z + c.half.x);
             return f;
         }
 
-        void SpawnRow()
+        void SpawnRow(int side)
         {
             float d = Difficulty;
-            float rel = Mathf.Max(6f, speed - TrafficSpeed);
+            int b = side == 1 ? 3 : 0;
+            float rel = side == 1 ? Mathf.Max(6f, speed - TrafficSpeed) : speed - OncomingSpeed;
             // enough room after the last row to dodge again
-            if (SpawnZ - LastRowFront() < Mathf.Max(10f, rel * 0.62f)) { rowT = 0.05f; return; }
+            if (SpawnZ - LastRowFront(side) < Mathf.Max(10f, rel * 0.62f)) { sideRowT[side] = 0.05f; return; }
+            if (tutStep >= 0 && tutStep < 3 && side == 0) return; // tutorial: the oncoming side stays empty at first
+            if (side == 0 && tollAbs >= 0f) return; // no oncoming cars through the toll plaza
 
             float r = Random.value;
-            float pEmpty = Mathf.Lerp(0.18f, 0.06f, d), pDouble = Mathf.Clamp(Mathf.Lerp(0.22f, 0.55f, d) + DoubleAdj, 0.05f, 0.75f);
+            if (tutStep >= 0 && r > 0.3f) r = 0.99f; // tutorial: single cars only
+            float pEmpty = side == 1 ? Mathf.Lerp(0.18f, 0.06f, d) : Mathf.Lerp(0.35f, 0.18f, d);
+            float pDouble = side == 1 ? Mathf.Clamp(Mathf.Lerp(0.22f, 0.55f, d) + DoubleAdj, 0.05f, 0.75f) : Mathf.Lerp(0.08f, 0.3f, d);
             int free;
-            lastRow.Clear();
-            // roadworks: the closed lane takes no traffic, and no two-car rows (they would block the rest)
-            int closed = ClosedLaneAt(dist + SpawnZ);
+            lastRow[side].Clear();
+            // a lane closed ahead (roadworks, toll booths) takes no traffic, and no two-car rows then
+            int closed = ClosedLaneAt(dist + SpawnZ) - b;
+            if (closed < 0 || closed > 2) closed = -1;
+            int fm = freeMask[side];
             if (closed >= 0)
             {
-                freeMask &= ~(1 << closed);
-                if (freeMask == 0) freeMask = 7 & ~(1 << closed);
+                fm &= ~(1 << closed);
+                if (fm == 0) fm = 7 & ~(1 << closed);
                 if (r >= pEmpty) r = pEmpty + pDouble + 0.01f; // single cars only
             }
             if (r < pEmpty)
             {
-                free = PickLane(freeMask);
+                free = PickLane(fm);
             }
             else if (r < pEmpty + pDouble)
             {
@@ -745,12 +766,12 @@ namespace Highway
                 for (int l = 0; l < 3; l++)
                 {
                     bool ok = true;
-                    for (int f = 0; f < 3; f++) if ((freeMask & (1 << f)) != 0 && Mathf.Abs(l - f) > 1) ok = false;
+                    for (int f = 0; f < 3; f++) if ((fm & (1 << f)) != 0 && Mathf.Abs(l - f) > 1) ok = false;
                     if (ok) cand |= 1 << l;
                 }
                 free = PickLane(cand == 0 ? 2 : cand);
-                for (int l = 0; l < 3; l++) if (l != free) SpawnCar(l, SpawnZ + Random.Range(-1.5f, 1.5f));
-                freeMask = 1 << free;
+                for (int l = 0; l < 3; l++) if (l != free) SpawnSideCar(side, b + l, SpawnZ + Random.Range(-1.5f, 1.5f));
+                fm = 1 << free;
             }
             else
             {
@@ -761,35 +782,57 @@ namespace Highway
                     int open = 7 & ~(1 << closed);
                     carLane = PickLane(open);
                     int other = open & ~(1 << carLane);
-                    if (other == 0) { free = PickLane(open); goto pickups; }
+                    if (other == 0) { free = PickLane(open); freeMask[side] = fm; goto pickups; }
                 }
-                SpawnCar(carLane, SpawnZ);
-                freeMask = 7 & ~(1 << carLane);
-                if (closed >= 0) freeMask &= ~(1 << closed);
-                free = PickLane(freeMask);
+                SpawnSideCar(side, b + carLane, SpawnZ);
+                fm = 7 & ~(1 << carLane);
+                if (closed >= 0) fm &= ~(1 << closed);
+                free = PickLane(fm);
             }
+            freeMask[side] = fm;
             pickups:
 
             // pickups go in an open lane, a little behind the row
             float pz = SpawnZ - 6f;
+            int pl = b + free;
+            if (tollAbs >= 0f && (tollMask & (1 << pl)) != 0) return; // no coin trail into a closed booth
+            if (side == 0)
+            {
+                // the oncoming side tempts you with coin trails
+                if (Random.value < 0.3f) { int n = Random.Range(4, 7); for (int i = 0; i < n; i++) SpawnPick(PCoin, pl, pz - i * 3.2f); }
+                return;
+            }
             if (dist >= nextFuel)
             {
-                SpawnPick(PFuel, free, pz);
+                SpawnPick(PFuel, pl, pz);
                 nextFuel = dist + Upgrades.FuelGap * Random.Range(0.85f, 1.15f) * (daily && Daily.TodayRule == Daily.Rule.Thrifty ? 1.7f : 1f);
             }
             else if (dist >= nextPower)
             {
                 bool rush = daily && Daily.TodayRule == Daily.Rule.NitroRush;
                 int k = rush ? PNitro : Random.value < 0.4f ? PShield : (Random.value < 0.55f ? PMagnet : PNitro);
-                SpawnPick(k, free, pz);
+                SpawnPick(k, pl, pz);
                 nextPower = dist + (rush ? 300f : Random.Range(550f, 900f));
             }
             else if (dist >= nextCoins)
             {
                 int n = Random.Range(4, 8);
-                for (int i = 0; i < n; i++) SpawnPick(PCoin, free, pz - i * 3.2f);
+                for (int i = 0; i < n; i++) SpawnPick(PCoin, pl, pz - i * 3.2f);
                 nextCoins = dist + Random.Range(50f, 110f);
             }
+        }
+
+        void SpawnSideCar(int side, int lane, float z)
+        {
+            if (side == 1) { SpawnCar(lane, z); lastRow[1].Add(cars[cars.Count - 1]); return; }
+            // oncoming: no lorries or emergency look-alikes, headlights on, facing you
+            int[] types = { CarArt.Sedan, CarArt.Sedan, CarArt.Compact, CarArt.Van, CarArt.SportsT, CarArt.SuvT, CarArt.PickupT, CarArt.MuscleT, CarArt.Moto, CarArt.Bus, CarArt.Truck };
+            SpawnCar(lane, z, types[Random.Range(0, types.Length)]);
+            var c = cars[cars.Count - 1];
+            c.spd = OncomingSpeed; c.oncoming = true;
+            c.t.rotation = Quaternion.Euler(0, 180f, 0);
+            c.glow.SetActive(true);
+            lastRow[0].Add(c);
         }
 
         static int PickLane(int mask)
@@ -825,7 +868,6 @@ namespace Highway
             c.t.rotation = Quaternion.identity;
             c.t.gameObject.SetActive(true);
             cars.Add(c);
-            if (forceType < 0) lastRow.Add(c);
         }
 
         void UpdateCars(float dt)
@@ -853,19 +895,20 @@ namespace Highway
                 }
                 c.t.position = pos;
                 float z = pos.z;
-                if (z < (c.cop ? -100f : -45f) || (!c.cone && !c.decor && z > SpawnZ + 80f)) { Despawn(i); continue; }
+                bool keep = c.rival && !rivalDone; // the rival stays in the race however far ahead or behind
+                if (!keep && (z < (c.cop ? -100f : -45f) || (!c.cone && !c.decor && z > SpawnZ + 80f))) { Despawn(i); continue; }
                 if (c.decor) { if (!crashed) CheckIce(c); continue; }
                 if (crashed) continue;
 
                 float dx = Mathf.Abs(pos.x - px);
                 float gap = z - c.half.x - pHalf.x;
                 // collision (police never ram you from behind; that is handled as a bust)
-                if (dx < c.half.y + pHalf.y - 0.12f && Mathf.Abs(z) < c.half.x + pHalf.x - 0.2f && !(c.cop && z < 0f))
+                if (dx < c.half.y + pHalf.y - 0.12f && Mathf.Abs(z) < c.half.x + pHalf.x - 0.2f && !((c.cop || c.rival) && z < 0f))
                 {
                     Hit(c);
                     continue;
                 }
-                if (c.cone || c.emergency || c.cop) continue;
+                if (c.cone || c.emergency || c.cop || c.rival) continue;
                 // threat: the car was right in front of you, closing fast
                 if (dx < 1.6f && gap > 0f && gap < rel * 0.45f + 2f) c.threat = true;
                 if (!c.passedMid && z < 0f)
@@ -891,6 +934,7 @@ namespace Highway
             if (nitroT > 0f || graceT > 0f)
             {
                 if (graceT > 0f && nitroT <= 0f) return;
+                if (c.solid) { graceT = 0.6f; Damage(c.t.position); shake = 0.5f; Sfx.I.Play("crash", 0.7f, 0.9f); return; } // nitro can't flatten a toll booth
                 Smash(c, true);
                 coinsRun += 3 * CoinMul;
                 if (nitroT > 0f) runSmashes++;
@@ -900,7 +944,7 @@ namespace Highway
             if (shieldT > 0f)
             {
                 shieldT = 0f; graceT = 1.2f;
-                Smash(c, false);
+                if (!c.solid) Smash(c, false);
                 runShieldSaves++;
                 Damage(c.t.position);
                 Sfx.I.Play("shield");
@@ -910,19 +954,20 @@ namespace Highway
             if (savesUsed < CurCar.saves)
             {
                 savesUsed++; graceT = 1.5f;
-                Smash(c, false);
+                if (!c.solid) Smash(c, false);
                 Damage(c.t.position);
                 Popup(player.transform.position + Vector3.up * 2.5f, "TOUGH AS NAILS", Pal.H("FFB74D"));
                 return;
             }
-            if (testDrive) { graceT = 1.5f; Smash(c, false); Damage(c.t.position); Toast("Test drive: crashes don't count"); return; }
+            if (TutorialForgives) { graceT = 1.5f; if (!c.solid) Smash(c, false); Damage(c.t.position); Toast("Careful! (crashes don't count yet)"); return; }
+            if (testDrive) { graceT = 1.5f; if (!c.solid) Smash(c, false); Damage(c.t.position); Toast("Test drive: crashes don't count"); return; }
             crashed = true; crashT = 0f;
             Burst(player.transform.position + new Vector3(0, 0.8f, pHalf.x * 0.6f), Save.PaintColor(RunCar), 18, true);
             Haptics.Pulse(300);
-            endReason = c.cone ? "Hit the roadworks" : c.emergency ? "Hit an emergency vehicle" : "Crashed";
+            endReason = c.solid ? "Hit the toll plaza" : c.rival ? "Crashed into the rival" : c.cone ? "Hit the roadworks" : c.emergency ? "Hit an emergency vehicle" : "Crashed";
             Damage(c.t.position); Damage(c.t.position);
             shake = 0.9f;
-            Smash(c, false);
+            if (!c.solid) Smash(c, false);
             Sfx.I.Play("crash");
 #if UNITY_ANDROID || UNITY_IOS
             if (Save.Vibrate) Handheld.Vibrate();
@@ -949,7 +994,7 @@ namespace Highway
         {
             nearMisses++;
             combo++; comboT = 4f;
-            int v = Mathf.RoundToInt(Mathf.Min(1 + combo / 3, 5) * CurCar.nearMul * (c.oncoming ? 3f : 1f));
+            int v = Mathf.RoundToInt(Mathf.Min(1 + combo / 3, 5) * CurCar.nearMul * (c.oncoming ? 2f : 1f));
             coinsRun += v * CoinMul;
             string txt = c.oncoming ? "HEAD-ON MISS!" : combo >= 3 ? "CLOSE! x" + combo : "CLOSE!";
             Haptics.Pulse(25);

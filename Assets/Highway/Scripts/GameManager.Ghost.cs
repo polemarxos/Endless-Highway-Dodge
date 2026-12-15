@@ -14,7 +14,7 @@ namespace Highway
     {
         const string NetHost = "boardgamesagk.duckdns.org";
         const int NetPort = 1884;
-        const string GhostTopic = "bg/highway/ghost/";
+        const string GhostTopic = "bg/highway/ghost2/"; // ghost2: six-lane road (0.6); older ghosts drove three lanes
         const float GhostStep = 0.2f;
 
         public class Ghost
@@ -134,7 +134,7 @@ namespace Highway
         {
             get
             {
-                string j = Prefs.GetString("ghost_mine", "");
+                string j = Prefs.GetString("ghost_mine2", "");
                 if (j == "") return null;
                 var g = Ghost.FromJson(Save.DriverId, j);
                 if (g != null) { g.mine = true; g.name = DriverLabel; }
@@ -217,7 +217,7 @@ namespace Highway
             rec.Add(new Vector2(dist, px));
             var g = new Ghost { id = Save.DriverId, name = DriverLabel, dist = (int)dist, seed = runSeed, car = RunCar, paint = Save.Paint(RunCar), samples = new List<Vector2>(rec), mine = true };
             string j = g.ToJson();
-            Prefs.SetString("ghost_mine", j);
+            Prefs.SetString("ghost_mine2", j);
             Prefs.Save();
             ghosts[g.id] = g;
             pendingPublish = j;
@@ -232,7 +232,7 @@ namespace Highway
             if (g == null) return;
             g.name = DriverLabel;
             string j = g.ToJson();
-            Prefs.SetString("ghost_mine", j);
+            Prefs.SetString("ghost_mine2", j);
             pendingPublish = j;
             EnsureNet();
         }

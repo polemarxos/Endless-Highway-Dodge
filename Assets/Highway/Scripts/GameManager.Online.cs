@@ -115,7 +115,7 @@ namespace Highway
                 Toast(Cars.All[RunCar].name + " mastery level " + lvl + reward);
             }
             foreach (var stop in RoadTrip.ClaimNew()) Toast("Road trip: reached " + stop + "!");
-            Stats.Add("escapes", runEscapes); Stats.Add("pits", runPits); Stats.Add("twoway", runTwoWay);
+            Stats.Add("escapes", runEscapes); Stats.Add("pits", runPits); Stats.Add("rivals", runRivals); Stats.Add("tolls", runTolls);
             SeasonXp(m / 10);
             PublishLb();
             return extra;

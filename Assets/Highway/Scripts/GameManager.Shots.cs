@@ -55,7 +55,7 @@ namespace Highway
         {
             float Danger(int lane)
             {
-                float x = World.Lane * (lane - 1), near = 999f;
+                float x = World.LaneX(lane), near = 999f;
                 foreach (var c in cars)
                 {
                     if (c.decor || c.flying) continue;
@@ -70,7 +70,7 @@ namespace Highway
             for (int d = -1; d <= 1; d += 2)
             {
                 int l = targetLane + d;
-                if (l < 0 || l > 2) continue;
+                if (l < 3 || l > 5) continue;
                 float v = Danger(l);
                 if (v > bd + 4f) { best = l; bd = v; }
             }
@@ -82,7 +82,7 @@ namespace Highway
         {
             for (int f = 0; f < 300; f++)
             {
-                bool ok = Mathf.Abs(px - World.Lane * (targetLane - 1)) < 0.06f && !crashed;
+                bool ok = Mathf.Abs(px - World.LaneX(targetLane)) < 0.06f && !crashed;
                 bool ahead = false;
                 foreach (var c in cars)
                 {

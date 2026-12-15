@@ -7,14 +7,16 @@ namespace Highway
 
     /// <summary>
     /// The endless road. The player car stays at z = 0 and the world scrolls toward -Z.
-    /// The road is made of 40 m pieces. Every 60 pieces (2.4 km) the biome changes inside a tunnel;
+    /// The road is made of 40 m pieces with six lanes: 0–2 carry oncoming traffic (left), 3–5 go your way.
+    /// Every 25 pieces (1 km) the biome changes inside a tunnel;
     /// countryside and coast also get the odd bridge. All piece meshes are built once and recycled.
     /// </summary>
     public class World : MonoBehaviour
     {
         public const float Lane = 3.2f;
         public const float ChunkLen = 40f;
-        public const int BiomeChunks = 60;
+        public const int BiomeChunks = 25;
+        public const int Lanes = 6;
         public const int BiomeCount = 5;
         const int Chunks = 9;
         const int Variants = 4;
@@ -30,7 +32,11 @@ namespace Highway
         int seed = 1;
         bool night;
 
-        public static float LaneX(int lane) => (lane - 1) * Lane;
+        public static float LaneX(int lane) => (lane - 2.5f) * Lane;
+        /// <summary>The lane nearest to a sideways position.</summary>
+        public static int LaneOf(float x) => Mathf.Clamp(Mathf.RoundToInt(x / Lane + 2.5f), 0, Lanes - 1);
+        /// <summary>Lanes 0–2 are the oncoming side.</summary>
+        public static bool Oncoming(int lane) => lane < 3;
 
         public static void InitMaterials()
         {
@@ -90,9 +96,9 @@ namespace Highway
             var b = BiomeOf(index);
             if ((b == Biome.Country || b == Biome.Coast) && Hash(index / BiomeChunks, seed) % 2 == 0)
             {
-                if (m == 28) return Kind.BridgeIn;
-                if (m >= 29 && m <= 31) return Kind.Bridge;
-                if (m == 32) return Kind.BridgeOut;
+                if (m == 11) return Kind.BridgeIn;
+                if (m >= 12 && m <= 14) return Kind.Bridge;
+                if (m == 15) return Kind.BridgeOut;
             }
             return Kind.Normal;
         }
@@ -205,7 +211,7 @@ namespace Highway
             var gb = new MB();
             var r = new System.Random(100 + v * 31 + (int)biome * 977 + (int)kind * 131);
             float L = ChunkLen, half = L * 0.5f;
-            float roadW = Lane * 3f;
+            float roadW = Lane * Lanes;
             bool bridge = kind == Kind.Bridge || kind == Kind.BridgeIn || kind == Kind.BridgeOut;
             bool tunnel = kind == Kind.Tunnel || kind == Kind.TunnelIn || kind == Kind.TunnelOut;
 
@@ -251,10 +257,13 @@ namespace Highway
                 Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (roadW * 0.5f + 0.9f), -0.06f, 0)), new Vector3(1.8f, 0.1f, L), sh);
             mb.Mat(0.45f, 0f, 0.35f, 0f);
             for (int sd = -1; sd <= 1; sd += 2)
-                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (roadW * 0.5f - 0.15f), 0.005f, 0)), new Vector3(0.16f, 0.02f, L), sd < 0 ? Yellow : Line);
-            for (int ln = 0; ln < 2; ln++)
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (roadW * 0.5f - 0.15f), 0.005f, 0)), new Vector3(0.16f, 0.02f, L), Line);
+            // solid double yellow between the two directions
+            for (int sd = -1; sd <= 1; sd += 2)
+                Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * 0.13f, 0.006f, 0)), new Vector3(0.13f, 0.02f, L), Yellow);
+            // dashed lane lines on each side
+            foreach (float x in new[] { -2f * Lane, -Lane, Lane, 2f * Lane })
             {
-                float x = -Lane * 0.5f + ln * Lane;
                 for (int d = 0; d < 4; d++)
                     Kit.Box(mb, Matrix4x4.Translate(new Vector3(x, 0.005f, -half + 2.5f + d * 10f)), new Vector3(0.14f, 0.02f, 4.5f), Line);
             }
@@ -494,13 +503,13 @@ namespace Highway
             {
                 mb.Mat(0.9f);
                 for (int sd = -1; sd <= 1; sd += 2)
-                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * 2.6f, H - 0.05f, z + 1.5f)), new Vector3(0.35f, 0.08f, 3f), new Color(1f, 0.92f, 0.7f, 0f));
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * 1.5f * Lane, H - 0.05f, z + 1.5f)), new Vector3(0.35f, 0.08f, 3f), new Color(1f, 0.92f, 0.7f, 0f)); // over each carriageway
                 Color pool = new Color(1f, 0.8f, 0.5f, 0.12f), edge = new Color(1f, 0.8f, 0.5f, 0f);
                 Vector3 c = new Vector3(0, 0.03f, z + 1.5f);
                 for (int k = 0; k < 10; k++)
                 {
                     float a0 = k * Mathf.PI / 5f, a1 = (k + 1) * Mathf.PI / 5f;
-                    gb.TriC(c, c + new Vector3(Mathf.Cos(a0) * 6f, 0, Mathf.Sin(a0) * 3.5f), c + new Vector3(Mathf.Cos(a1) * 6f, 0, Mathf.Sin(a1) * 3.5f), pool, edge, edge);
+                    gb.TriC(c, c + new Vector3(Mathf.Cos(a0) * 10f, 0, Mathf.Sin(a0) * 3.5f), c + new Vector3(Mathf.Cos(a1) * 10f, 0, Mathf.Sin(a1) * 3.5f), pool, edge, edge);
                 }
             }
             if (kind == Kind.TunnelIn || kind == Kind.TunnelOut)

@@ -524,7 +524,7 @@ namespace Highway
             if (emergencyWarn > 0f || (emergencyCar != null && emergencyCar.t.position.z < -2f))
             {
                 int lane = emergencyCar != null ? (emergencyCar.Changing ? emergencyCar.laneTo : emergencyCar.lane) : emergencyLane;
-                float lx = VW * 0.5f + (lane - 1) * VW * 0.3f;
+                float lx = Mathf.Clamp(VW * 0.5f + (World.LaneX(lane) - px) / World.Lane * VW * 0.3f, 100f, VW - 100f);
                 bool f = Mathf.Repeat(Time.time * 4f, 1f) < 0.5f;
                 var r = new Rect(lx - 80, VH - BotInset - 330, 160, 60);
                 RR(r, f ? new Color(0.9f, 0.1f, 0.1f, 0.85f) : new Color(0.1f, 0.3f, 1f, 0.85f), 30);
