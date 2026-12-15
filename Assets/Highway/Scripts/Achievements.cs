@@ -55,7 +55,6 @@ namespace Highway
             new A("gh5", "Ghost Hunter", "Beat 5 ghosts", "ghostwins", 5, 1000, "trophy"),
             new A("es3", "Getaway Driver", "Lose the police 3 times", "escapes", 3, 400, "shield"),
             new A("pit5", "Pit Crew", "Use 5 pit stops", "pits", 5, 250, "fuel"),
-            new A("tw5", "Head-On", "Get through 5 two-way stretches", "twoway", 5, 400, "car"),
             new A("dy5", "Daily Driver", "Finish 5 daily challenges", "dailies", 5, 600, "flag"),
             new A("trip", "End of the Road", "Reach the last road trip stop", "trip", 1, 3000, "road"),
             new A("ms5", "Car Whisperer", "Get any car to mastery level 5", "mastery", 5, 800, "star"),

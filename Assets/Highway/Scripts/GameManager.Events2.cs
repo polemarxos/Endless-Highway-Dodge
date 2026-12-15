@@ -104,7 +104,7 @@ namespace Highway
             // start a new one
             if (activeEv == Ev.None && dist > nextEvent && world.KindAt(SpawnZ) == World.Kind.Normal && world.KindAt(SpawnZ + 60f) == World.Kind.Normal && !chase)
             {
-                var pool = new List<Ev> { Ev.Roadworks, Ev.Emergency, Ev.SpeedCam, Ev.SpeedCam, Ev.Fork, Ev.TwoWay, Ev.PitStop };
+                var pool = new List<Ev> { Ev.Roadworks, Ev.Emergency, Ev.SpeedCam, Ev.SpeedCam, Ev.Fork, Ev.PitStop };
                 if (fuel / Mathf.Max(1f, tank) < 0.45f || damage > 0) { pool.Add(Ev.PitStop); pool.Add(Ev.PitStop); }
                 var e = pool[Random.Range(0, pool.Count)];
                 StartEvent(e);

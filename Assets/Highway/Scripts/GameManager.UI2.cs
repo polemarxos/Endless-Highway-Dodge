@@ -59,7 +59,6 @@ namespace Highway
             Txt(new Rect(0, ly, VW, 60), "ENDLESS", 46, new Color(Primary.r, Primary.g, Primary.b, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
             Txt(new Rect(0, ly + 46, VW, 90), "HIGHWAY DODGE", 64, new Color(1, 1, 1, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
             RR(new Rect(VW * 0.5f - 80 * slide, ly + 136, 160 * slide, 6), Primary, 3);
-            Pill(new Rect(VW * 0.5f - 52, ly + 152, 104, 36), new Color(1f, 0.42f, 0.17f, 0.3f), null, Color.white, "BETA", 20, Pal.H("FFB088"));
 
             float bh = 470;
             var card = new Rect(20, VH - BotInset - bh - 16, VW - 40, bh);

@@ -345,7 +345,7 @@ namespace Highway
 
             float sy = p.yMax + 30;
             Txt(new Rect(0, sy, VW, 40), "RUNS " + Save.Runs + "   ·   " + (Save.TotalMeters / 1000f).ToString("0.0") + " KM DRIVEN   ·   BEST " + Save.Best.ToString("N0") + " M", 26, Color.white, TextAnchor.MiddleCenter, F.Bold);
-            Txt(new Rect(0, VH - BotInset - 100, VW, 36), GameInfo.Name.ToUpper() + "  ·  v" + Application.version + " BETA", 24, Muted, TextAnchor.MiddleCenter, F.Bold, 0f);
+            Txt(new Rect(0, VH - BotInset - 100, VW, 36), GameInfo.Name.ToUpper() + "  ·  v" + Application.version, 24, Muted, TextAnchor.MiddleCenter, F.Bold, 0f);
             Txt(new Rect(0, VH - BotInset - 64, VW, 32), "Fonts: Russo One, Rajdhani (SIL Open Font License)", 20, new Color(1, 1, 1, 0.4f), TextAnchor.MiddleCenter, F.Semi, 0f);
         }
 
