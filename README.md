@@ -4,7 +4,7 @@
 
 A small Android endless driving game in Unity 6. You drive down a 3-lane highway, swipe to change lanes around the traffic, and pick up fuel cans before the tank runs out. The speed keeps going up.
 
-## Game (0.6.1)
+## Game (0.6.2)
 - **Swipe left/right** to change lanes. Traffic comes in rows, and there is always a lane you can reach.
 - **Fuel**: the tank drains as you drive (faster at high speed). Red fuel cans refill it. Run dry and you coast to a stop.
 - **Coins** in lines on the road, **near-miss bonus** for passing a car at the last moment, with combos.
@@ -23,7 +23,7 @@ A small Android endless driving game in Unity 6. You drive down a 3-lane highway
 - **Extreme weather**: fog, sandstorm (desert), black ice patches (snow, the car slides), thunderstorms with lightning (night).
 - **Daily challenge** (seed, car and rule from the date), **leaderboards** on the Agora server (retained `bg/highway/lb/<id>`: today / week / all time), **road trip map** (stops by total km, coins and exclusive paints), **car mastery** (levels by metres driven per car).
 - **Controls**: swipe, tap halves or tilt; left-handed HUD; vibration pulses. **Crashes**: debris, sparks, slow-motion crash camera.
-- **Six lanes** (0.6): lanes 0–2 oncoming (left, `World.Oncoming`), 3–5 your way; `World.LaneX(l) = (l − 2.5)·3.2`, `LaneOf(x)`. Traffic rows are spawned per side (`SpawnRow(side)`, own freeMask/lastRow/timer), so each side always keeps a way through; oncoming cars at −18 m/s, dense (mostly double rows, ~0.55–1.0 s apart); your side lighter (0.8–1.45 s, fewer doubles). Oncoming side: coins ×2, head-on near miss ×2 more. Biome every 25 pieces (1 km).
+- **Six lanes** (0.6): lanes 0–2 oncoming (left, `World.Oncoming`), 3–5 your way; `World.LaneX(l) = (l − 2.5)·3.2`, `LaneOf(x)`. Traffic rows are spawned per side (`SpawnRow(side)`, own freeMask/lastRow/timer), so each side always keeps a way through; oncoming cars at −15 m/s; both sides use the same row settings. Oncoming side: coins ×2, head-on near miss ×2 more. Biome every 25 pieces (1 km).
 - **Rival racer** (`GameManager.Events3.cs`): purple supercar from behind, rubber-banded, brakes behind traffic, never rams you; ahead of him at the finish banner (1.2 km) = +200. **Toll plaza**: 6 booths, your side 1–2 open, oncoming 1 open; islands and lowered arms are solid statics (`Car.solid`); traffic in closed lanes merges or queues; +25 through.
 - **Tutorial** (`GameManager.Tutorial.cs`): 5 steps, light traffic, no events, crashes forgiven in steps 1–3; skip / replay in Settings.
 - **Tuning** (`Progress.cs` Tuning, per car `tune_<car>_<part>`): Engine (+5% nitro boost, +12% pick-up), Tyres (+5% steering, grip on ice/rain), Fuel System (-5% fuel) per level, 5 levels.

@@ -636,9 +636,7 @@ namespace Highway
                     if (sideRowT[side] > 0f) continue;
                     SpawnRow(side);
                     if (sideRowT[side] > 0f) continue; // waiting for room
-                    sideRowT[side] = side == 1
-                        ? Mathf.Lerp(1.45f, 0.8f, Difficulty) * Random.Range(0.85f, 1.25f) * RowMul
-                        : Mathf.Lerp(1.0f, 0.55f, Difficulty) * Random.Range(0.85f, 1.2f) * RowMul;
+                    sideRowT[side] = Mathf.Lerp(1.25f, 0.62f, Difficulty) * Random.Range(0.85f, 1.25f) * RowMul;
                 }
             }
 
@@ -719,7 +717,7 @@ namespace Highway
         readonly int[] freeMask = { 7, 7 };
         readonly List<Car>[] lastRow = { new List<Car>(), new List<Car>() };
         readonly float[] sideRowT = { 2f, 1.2f };
-        const float OncomingSpeed = -18f;
+        const float OncomingSpeed = -15f;
 
         /// <summary>Front edge (z) of a side's last row, so a long bus never overlaps the next row.</summary>
         float LastRowFront(int side)
@@ -741,9 +739,9 @@ namespace Highway
 
             float r = Random.value;
             if (tutStep >= 0 && r > 0.3f) r = 0.99f; // tutorial: single cars only
-            // your side is the easier one; the oncoming side is busy and fast (that's what the x2 coins are for)
-            float pEmpty = side == 1 ? Mathf.Lerp(0.26f, 0.12f, d) : Mathf.Lerp(0.07f, 0.02f, d);
-            float pDouble = side == 1 ? Mathf.Clamp(Mathf.Lerp(0.14f, 0.4f, d) + DoubleAdj, 0.05f, 0.65f) : Mathf.Lerp(0.45f, 0.75f, d);
+            // both sides use the same traffic settings (your side's, as in 0.6.0)
+            float pEmpty = Mathf.Lerp(0.18f, 0.06f, d);
+            float pDouble = Mathf.Clamp(Mathf.Lerp(0.22f, 0.55f, d) + DoubleAdj, 0.05f, 0.75f);
             int free;
             lastRow[side].Clear();
             // a lane closed ahead (roadworks, toll booths) takes no traffic, and no two-car rows then
