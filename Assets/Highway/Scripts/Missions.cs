@@ -12,10 +12,10 @@ namespace Highway
         // per-run missions reset at the start of each run; the others add up across runs
         static bool PerRun(MKind k) => k == MKind.Distance || k == MKind.CoinsRun || k == MKind.NearMiss || k == MKind.NoFuelStretch;
 
-        public static MKind Kind(int slot) => (MKind)PlayerPrefs.GetInt("m_kind_" + slot, slot);
-        public static int Tier(int slot) => PlayerPrefs.GetInt("m_tier_" + slot, 0);
-        public static int Progress(int slot) => PlayerPrefs.GetInt("m_prog_" + slot, 0);
-        public static int Done => PlayerPrefs.GetInt("m_done", 0);
+        public static MKind Kind(int slot) => (MKind)Prefs.GetInt("m_kind_" + slot, slot);
+        public static int Tier(int slot) => Prefs.GetInt("m_tier_" + slot, 0);
+        public static int Progress(int slot) => Prefs.GetInt("m_prog_" + slot, 0);
+        public static int Done => Prefs.GetInt("m_done", 0);
 
         public static int Target(int slot)
         {
@@ -59,17 +59,17 @@ namespace Highway
 
         public static void Ensure()
         {
-            if (PlayerPrefs.GetInt("m_init", 0) == 1) return;
-            PlayerPrefs.SetInt("m_init", 1);
-            PlayerPrefs.SetInt("m_kind_0", (int)MKind.Distance);
-            PlayerPrefs.SetInt("m_kind_1", (int)MKind.Fuel);
-            PlayerPrefs.SetInt("m_kind_2", (int)MKind.NearMiss);
-            PlayerPrefs.Save();
+            if (Prefs.GetInt("m_init", 0) == 1) return;
+            Prefs.SetInt("m_init", 1);
+            Prefs.SetInt("m_kind_0", (int)MKind.Distance);
+            Prefs.SetInt("m_kind_1", (int)MKind.Fuel);
+            Prefs.SetInt("m_kind_2", (int)MKind.NearMiss);
+            Prefs.Save();
         }
 
         public static void StartRun()
         {
-            for (int i = 0; i < Slots; i++) if (PerRun(Kind(i))) PlayerPrefs.SetInt("m_prog_" + i, 0);
+            for (int i = 0; i < Slots; i++) if (PerRun(Kind(i))) Prefs.SetInt("m_prog_" + i, 0);
         }
 
         /// <summary>Adds progress. For "best in a run" missions pass the run's current value with absolute = true.</summary>
@@ -79,7 +79,7 @@ namespace Highway
             {
                 if (Kind(i) != k || Progress(i) >= Target(i)) continue;
                 int p = absolute ? Mathf.Max(Progress(i), amount) : Progress(i) + amount;
-                PlayerPrefs.SetInt("m_prog_" + i, Mathf.Min(p, Target(i)));
+                Prefs.SetInt("m_prog_" + i, Mathf.Min(p, Target(i)));
                 if (p >= Target(i)) GameManager.Instance?.Toast("Mission done: " + Text(i));
             }
         }
@@ -92,16 +92,16 @@ namespace Highway
             if (!Complete(slot)) return 0;
             int r = Reward(slot);
             Save.Coins += r;
-            PlayerPrefs.SetInt("m_done", Done + 1);
+            Prefs.SetInt("m_done", Done + 1);
             var used = new System.Collections.Generic.HashSet<int>();
             for (int i = 0; i < Slots; i++) if (i != slot) used.Add((int)Kind(i));
             int kinds = System.Enum.GetValues(typeof(MKind)).Length;
             int k;
             do k = Random.Range(0, kinds); while (used.Contains(k) || k == (int)Kind(slot));
-            PlayerPrefs.SetInt("m_kind_" + slot, k);
-            PlayerPrefs.SetInt("m_tier_" + slot, Mathf.Min(Done / 2, 12));
-            PlayerPrefs.SetInt("m_prog_" + slot, 0);
-            PlayerPrefs.Save();
+            Prefs.SetInt("m_kind_" + slot, k);
+            Prefs.SetInt("m_tier_" + slot, Mathf.Min(Done / 2, 12));
+            Prefs.SetInt("m_prog_" + slot, 0);
+            Prefs.Save();
             Achievements.Check("missions");
             return r;
         }

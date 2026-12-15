@@ -60,7 +60,7 @@ namespace Highway
             new A("ms5", "Car Whisperer", "Get any car to mastery level 5", "mastery", 5, 800, "star"),
         };
 
-        public static bool Done(A a) => PlayerPrefs.GetInt("ach_" + a.id, 0) == 1;
+        public static bool Done(A a) => Prefs.GetInt("ach_" + a.id, 0) == 1;
         public static int Count { get { int n = 0; foreach (var a in All) if (Done(a)) n++; return n; } }
 
         public static int Value(string key)
@@ -71,7 +71,7 @@ namespace Highway
                 case "cars": return Save.OwnedCount;
                 case "maxed": { int n = 0; for (int i = 0; i < 6; i++) if (Save.Level((Up)i) >= Upgrades.Max) n++; return n; }
                 case "missions": return Missions.Done;
-                case "streak": return PlayerPrefs.GetInt("daily_streak", 0);
+                case "streak": return Prefs.GetInt("daily_streak", 0);
                 case "trip": return RoadTrip.Reached >= RoadTrip.Stops.Length - 1 ? 1 : 0;
                 case "mastery": { int b = 0; for (int i = 0; i < Cars.All.Length; i++) b = Mathf.Max(b, Mastery.Level(i)); return b; }
                 default: return Stats.Get(key);
@@ -86,9 +86,9 @@ namespace Highway
             {
                 if (a.key != key || Done(a)) continue;
                 if (Value(a.key) < a.target) continue;
-                PlayerPrefs.SetInt("ach_" + a.id, 1);
+                Prefs.SetInt("ach_" + a.id, 1);
                 Save.Coins += a.reward;
-                PlayerPrefs.Save();
+                Prefs.Save();
                 GameManager.Instance?.Toast("Achievement: " + a.name + "  +" + a.reward);
             }
         }

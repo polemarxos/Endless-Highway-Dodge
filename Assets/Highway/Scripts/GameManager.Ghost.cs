@@ -115,6 +115,7 @@ namespace Highway
             int n = 0;
             while (n++ < 40 && mq.TryGet(out var topic, out var text))
             {
+                if (CloudMessage(topic, text)) continue;
                 if (LbMessage(topic, text)) continue;
                 if (!topic.StartsWith(GhostTopic)) continue;
                 string id = topic.Substring(GhostTopic.Length);
@@ -132,7 +133,7 @@ namespace Highway
         {
             get
             {
-                string j = PlayerPrefs.GetString("ghost_mine", "");
+                string j = Prefs.GetString("ghost_mine", "");
                 if (j == "") return null;
                 var g = Ghost.FromJson(Save.DriverId, j);
                 if (g != null) { g.mine = true; g.name = DriverLabel; }
@@ -215,8 +216,8 @@ namespace Highway
             rec.Add(new Vector2(dist, px));
             var g = new Ghost { id = Save.DriverId, name = DriverLabel, dist = (int)dist, seed = runSeed, car = RunCar, paint = Save.Paint(RunCar), samples = new List<Vector2>(rec), mine = true };
             string j = g.ToJson();
-            PlayerPrefs.SetString("ghost_mine", j);
-            PlayerPrefs.Save();
+            Prefs.SetString("ghost_mine", j);
+            Prefs.Save();
             ghosts[g.id] = g;
             pendingPublish = j;
             EnsureNet();
@@ -230,7 +231,7 @@ namespace Highway
             if (g == null) return;
             g.name = DriverLabel;
             string j = g.ToJson();
-            PlayerPrefs.SetString("ghost_mine", j);
+            Prefs.SetString("ghost_mine", j);
             pendingPublish = j;
             EnsureNet();
         }

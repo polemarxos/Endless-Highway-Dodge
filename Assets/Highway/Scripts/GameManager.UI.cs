@@ -37,7 +37,7 @@ namespace Highway
             for (int i = 0; i < 32; i++) { float k = i / 31f; tGrad.SetPixel(0, i, new Color(1, 1, 1, Mathf.Lerp(0f, 0.22f, k * k))); }
             tGrad.Apply();
             tShade = new Texture2D(1, 64) { wrapMode = TextureWrapMode.Clamp };
-            for (int i = 0; i < 64; i++) { float k = i / 63f; tShade.SetPixel(0, i, new Color(0, 0, 0, Mathf.SmoothStep(0.85f, 0f, k))); }
+            for (int i = 0; i < 64; i++) { float k = i / 63f; tShade.SetPixel(0, i, new Color(0, 0, 0, Mathf.SmoothStep(0f, 0.85f, k))); }
             tShade.Apply();
             fTitle = Resources.Load<Font>("Fonts/RussoOne-Regular");
             fBold = Resources.Load<Font>("Fonts/Rajdhani-Bold");
@@ -201,6 +201,9 @@ namespace Highway
                 case Screen2.Awards: AwardsUI(); break;
                 case Screen2.Ranks: RanksUI(); break;
                 case Screen2.Map: MapUI(); break;
+                case Screen2.Season: SeasonUI(); break;
+                case Screen2.Friends: FriendsUI(); break;
+                case Screen2.Cloud: CloudUI(); break;
             }
             DrawToasts();
         }
@@ -306,7 +309,7 @@ namespace Highway
                 var b = new Rect(r.xMax - 240, r.y + 120, 216, 80);
                 if (done)
                 {
-                    if (Btn(b, "CLAIM", Gold * 0.95f, "coin", 32, true, 22)) { int got = Missions.Claim(i); Sfx.I.Play("buy"); Toast("+" + got + " coins"); }
+                    if (Btn(b, "CLAIM", Gold * 0.95f, "coin", 32, true, 22)) { int got = Missions.Claim(i); Sfx.I.Play("buy"); Toast("+" + got + " coins  ·  +50 season XP"); SeasonXp(50); }
                 }
                 else Pill(b, new Color(0, 0, 0, 0.3f), "coin", Gold, Missions.Reward(i).ToString(), 32, Gold);
                 y += 244;
@@ -321,7 +324,7 @@ namespace Highway
         {
             Fill(new Rect(0, 0, VW, VH), new Color(0.02f, 0.03f, 0.05f, 0.55f));
             Header("SETTINGS", () => screen = Screen2.Title);
-            var p = new Rect(24, TopInset + 140, VW - 48, 830);
+            var p = new Rect(24, TopInset + 140, VW - 48, 926);
             Panel(p, 28);
             float y = p.y + 20, rh = 96;
             SettingRow(p, ref y, rh, "sound", "Sound", Save.Sound, v => { Save.Sound = v; Sfx.I.ApplySettings(); });
@@ -340,6 +343,11 @@ namespace Highway
             RowLabel(p, y, rh, "star", "Graphics");
             int g = Segmented(new Rect(p.xMax - 330, y + 14, 306, rh - 28), new[] { "HIGH", "LOW" }, Save.HighGraphics ? 0 : 1);
             if ((g == 0) != Save.HighGraphics) { Save.HighGraphics = g == 0; Visuals.I.ApplyQuality(); }
+            y += rh;
+            Fill(new Rect(p.x + 24, y, p.width - 48, 2), Line);
+            RowLabel(p, y, rh, "gift", "Cloud save");
+            Txt(new Rect(p.x + 300, y, p.width - 560, rh), Prefs.Dirty ? "not saved yet" : "saved " + Ago(CloudCode.LastUpload), 20, Muted, TextAnchor.MiddleRight, F.Semi, 0f);
+            if (Btn(new Rect(p.xMax - 220, y + 16, 196, rh - 32), "OPEN", Slate, null, 24, true, 16)) { screen = Screen2.Cloud; EnsureNet(); }
             y += rh;
             Txt(new Rect(p.x + 24, y + 6, p.width - 48, 60), "Tap: touch the left or right half of the screen. Tilt: lean the phone. Low graphics turns off shadows, reflections and glow.", 22, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
 

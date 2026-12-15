@@ -239,7 +239,14 @@ namespace Highway
                 float mz = s.L * 0.5f - s.hoodEnd * s.L - 0.05f;
                 mb.Mat(s.paintSmooth, s.paintMetal);
                 for (int sd = -1; sd <= 1; sd += 2)
-                    Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (w + 0.02f), s.belt + 0.07f, mz - 0.12f), Quaternion.identity, Vector3.one), new Vector3(0.12f, 0.1f, 0.16f), paint);
+                {
+                    // stalk from the door, housing angled slightly back, dark glass facing the rear
+                    Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (w - 0.03f), s.belt + 0.03f, mz - 0.08f), Quaternion.identity, Vector3.one), new Vector3(0.14f, 0.035f, 0.05f), Trim);
+                    var rot = Quaternion.Euler(0f, sd * 12f, 0f);
+                    var hp = new Vector3(sd * (w + 0.07f), s.belt + 0.08f, mz - 0.09f);
+                    Kit.Box(mb, Matrix4x4.TRS(hp, rot, Vector3.one), new Vector3(0.15f, 0.095f, 0.06f), paint);
+                    Kit.Box(mb, Matrix4x4.TRS(hp + rot * new Vector3(0f, 0f, -0.032f), rot, Vector3.one), new Vector3(0.125f, 0.075f, 0.01f), Pal.H("1C2530"));
+                }
             }
             mb.Mat(0.12f);
         }

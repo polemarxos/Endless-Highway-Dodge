@@ -60,7 +60,7 @@ namespace Highway
             Txt(new Rect(0, ly + 46, VW, 90), "HIGHWAY DODGE", 64, new Color(1, 1, 1, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
             RR(new Rect(VW * 0.5f - 80 * slide, ly + 136, 160 * slide, 6), Primary, 3);
 
-            float bh = 470;
+            float bh = 536;
             var card = new Rect(20, VH - BotInset - bh - 16, VW - 40, bh);
             Panel(card, 30);
             var def = Cars.All[Save.Car];
@@ -80,6 +80,13 @@ namespace Highway
             if (Daily.Played) Pill(new Rect(dr.xMax - 196, dr.y + 16, 180, 40), new Color(0, 0, 0, 0.25f), "trophy", Gold, Daily.Best.ToString("N0") + " m", 22, Color.white);
             else Pill(new Rect(dr.xMax - 160, dr.y + 16, 144, 40), Gold, "coin", Color.black, "+150", 22, Color.black);
 
+            // season pass strip
+            var sr = new Rect(card.x + 18, card.y + 264, card.width - 36, 54);
+            if (Btn(sr, "", Pal.H("4C1D95"), null, 20, true, 18)) screen = Screen2.Season;
+            Icon(new Rect(sr.x + 16, sr.y + 12, 30, 30), "star", Gold);
+            Txt(new Rect(sr.x + 56, sr.y, 330, sr.height), Season.Name + " SEASON  ·  TIER " + Season.Tier + "/" + Season.Tiers, 21, Color.white, TextAnchor.MiddleLeft, F.Bold, 0.3f);
+            Bar(new Rect(sr.x + 400, sr.y + 21, sr.width - 420, 12), Season.TierProgress, Gold, new Color(1, 1, 1, 0.15f));
+
             // tiles
             string[] names = { "GARAGE", "MISSIONS", "GHOSTS", "RANKS", "MAP", "AWARDS" };
             string[] icons = { "car", "flag", "eye", "trophy", "road", "star" };
@@ -87,7 +94,7 @@ namespace Highway
             float tw = (card.width - 36 - 2 * 12) / 3f, th = 92;
             for (int i = 0; i < 6; i++)
             {
-                var r = new Rect(card.x + 18 + (i % 3) * (tw + 12), card.y + 266 + (i / 3) * (th + 12), tw, th);
+                var r = new Rect(card.x + 18 + (i % 3) * (tw + 12), card.y + 332 + (i / 3) * (th + 12), tw, th);
                 if (Btn(r, "", cols[i], null, 20, true, 20))
                 {
                     switch (i)
@@ -126,7 +133,9 @@ namespace Highway
             Txt(new Rect(30, y0 - 128, VW - 60, 64), def.name.ToUpper(), 50, Color.white, TextAnchor.MiddleLeft, F.Title, 0.7f);
             Txt(new Rect(30, y0 - 72, VW - 60, 40), def.perkText, 26, new Color(1, 1, 1, 0.92f), TextAnchor.MiddleLeft, F.Semi, 0.7f);
 
-            int tab = Segmented(new Rect(24, y0 - 20, VW - 48, 76), new[] { "UPGRADES", "CARS", "LOOKS" }, garageTab);
+            int[] order = { 0, 3, 1, 2 };
+            int shownTab = System.Array.IndexOf(order, garageTab);
+            int tab = order[Segmented(new Rect(24, y0 - 20, VW - 48, 76), new[] { "UPGRADES", "TUNING", "CARS", "LOOKS" }, Mathf.Max(0, shownTab))];
             if (tab != garageTab)
             {
                 garageTab = tab;
@@ -136,6 +145,7 @@ namespace Highway
             Panel(panel, 28);
             if (garageTab == 0) UpgradesTab(panel);
             else if (garageTab == 1) CarsTab(panel);
+            else if (garageTab == 3) TuningTab(panel);
             else LooksTab(panel);
         }
 
@@ -416,7 +426,7 @@ namespace Highway
             Txt(new Rect(30, y, VW - 60, 40), "TOP GHOSTS  ·  " + NetStatus.ToUpper(), 22, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
             y += 46;
             var list = new List<Ghost>(ghosts.Values);
-            list.Sort((a, b) => b.dist.CompareTo(a.dist));
+            list.Sort((a, b) => { int fa = Friends.Is(a.id) ? 1 : 0, fb = Friends.Is(b.id) ? 1 : 0; return fa != fb ? fb.CompareTo(fa) : b.dist.CompareTo(a.dist); });
             var area = new Rect(24, y, VW - 48, VH - y - BotInset - 20);
             Panel(area, 24);
             float rowH = 92;
@@ -431,7 +441,7 @@ namespace Highway
                 RR(r, g.mine ? new Color(0.05f, 0.65f, 0.64f, 0.18f) : new Color(1, 1, 1, 0.04f), 16);
                 Txt(new Rect(r.x + 14, r.y, 50, r.height), (i + 1).ToString(), 30, i < 3 ? Gold : Muted, TextAnchor.MiddleCenter, F.Title, 0f);
                 Txt(new Rect(r.x + 74, r.y + 6, r.width - 300, 40), g.name, 28, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-                Txt(new Rect(r.x + 74, r.y + 42, r.width - 300, 32), Cars.All[g.car].name + (g.mine ? "  ·  you" : ""), 20, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
+                Txt(new Rect(r.x + 74, r.y + 42, r.width - 300, 32), Cars.All[g.car].name + (g.mine ? "  ·  you" : Friends.Is(g.id) ? "  ·  friend" : ""), 20, Friends.Is(g.id) && !g.mine ? Gold : Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
                 Txt(new Rect(r.xMax - 330, r.y, 150, r.height), g.dist.ToString("N0") + " m", 26, Color.white, TextAnchor.MiddleRight, F.Bold, 0f);
                 if (Btn(new Rect(r.xMax - 164, r.y + 12, 150, r.height - 24), "RACE", Primary, null, 24, true, 16)) StartRun(false, g);
             }

@@ -101,8 +101,8 @@ namespace Highway
         public const int GlowPrice = 700;
         public static readonly Color[] Second = { Pal.H("FAFAFA"), Pal.H("212121"), Pal.H("FDD835"), Pal.H("E53935"), Pal.H("1E88E5") };
 
-        static int I(string k, int d = 0) => PlayerPrefs.GetInt(k, d);
-        static void S(string k, int v) { PlayerPrefs.SetInt(k, v); PlayerPrefs.Save(); }
+        static int I(string k, int d = 0) => Prefs.GetInt(k, d);
+        static void S(string k, int v) { Prefs.SetInt(k, v); Prefs.Save(); }
 
         public static bool Owned(string kind, int i) => i == 0 || I("own_" + kind + i) == 1;
         public static void Own(string kind, int i) => S("own_" + kind + i, 1);
@@ -110,7 +110,7 @@ namespace Highway
         public static void Set(int car, string kind, int v) => S("look_" + car + "_" + kind, v);
         public static bool GlowOwned => I("own_glow") == 1;
         public static void OwnGlow() => S("own_glow", 1);
-        public static string Plate { get => PlayerPrefs.GetString("plate", "HWY 777"); set { PlayerPrefs.SetString("plate", value); PlayerPrefs.Save(); } }
+        public static string Plate { get => Prefs.GetString("plate", "HWY 777"); set { Prefs.SetString("plate", value); Prefs.Save(); } }
 
         public static CarArt.Custom Custom(int car) => new CarArt.Custom
         {
@@ -123,9 +123,9 @@ namespace Highway
     /// <summary>Lifetime counters (used by achievements and the stats page).</summary>
     public static class Stats
     {
-        public static int Get(string k) => PlayerPrefs.GetInt("st_" + k, 0);
-        public static void Add(string k, int n = 1) { if (n == 0) return; PlayerPrefs.SetInt("st_" + k, Get(k) + n); Achievements.Check(k); }
-        public static void Max(string k, int v) { if (v > Get(k)) { PlayerPrefs.SetInt("st_" + k, v); Achievements.Check(k); } }
+        public static int Get(string k) => Prefs.GetInt("st_" + k, 0);
+        public static void Add(string k, int n = 1) { if (n == 0) return; Prefs.SetInt("st_" + k, Get(k) + n); Achievements.Check(k); }
+        public static void Max(string k, int v) { if (v > Get(k)) { Prefs.SetInt("st_" + k, v); Achievements.Check(k); } }
     }
 
     public enum Up { Tank = 0, Handling = 1, Shield = 2, Magnet = 3, Nitro = 4, FuelFinder = 5 }
@@ -157,45 +157,45 @@ namespace Highway
 
     public static class Save
     {
-        static bool B(string k, bool def) => PlayerPrefs.GetInt(k, def ? 1 : 0) == 1;
-        static void SB(string k, bool v) { PlayerPrefs.SetInt(k, v ? 1 : 0); PlayerPrefs.Save(); }
+        static bool B(string k, bool def) => Prefs.GetInt(k, def ? 1 : 0) == 1;
+        static void SB(string k, bool v) { Prefs.SetInt(k, v ? 1 : 0); Prefs.Save(); }
 
         public static bool Sound { get => B("snd", true); set => SB("snd", value); }
         public static bool Music { get => B("eng", true); set => SB("eng", value); }
         public static bool Vibrate { get => B("vib", true); set => SB("vib", value); }
         public static bool HighGraphics { get => B("gfx_high", true); set => SB("gfx_high", value); }
         /// <summary>0 chase camera, 1 driver's view.</summary>
-        public static int CamMode { get => PlayerPrefs.GetInt("cam", 0); set { PlayerPrefs.SetInt("cam", value); PlayerPrefs.Save(); } }
+        public static int CamMode { get => Prefs.GetInt("cam", 0); set { Prefs.SetInt("cam", value); Prefs.Save(); } }
         public static bool Tutorial { get => B("tut", false); set => SB("tut", value); }
 
-        public static int Coins { get => PlayerPrefs.GetInt("coins", 0); set { PlayerPrefs.SetInt("coins", Mathf.Max(0, value)); PlayerPrefs.Save(); } }
-        public static int Best { get => PlayerPrefs.GetInt("best", 0); set { PlayerPrefs.SetInt("best", value); PlayerPrefs.Save(); } }
-        public static int Runs { get => PlayerPrefs.GetInt("runs", 0); set { PlayerPrefs.SetInt("runs", value); PlayerPrefs.Save(); } }
-        public static int TotalMeters { get => PlayerPrefs.GetInt("total_m", 0); set { PlayerPrefs.SetInt("total_m", value); PlayerPrefs.Save(); } }
+        public static int Coins { get => Prefs.GetInt("coins", 0); set { Prefs.SetInt("coins", Mathf.Max(0, value)); Prefs.Save(); } }
+        public static int Best { get => Prefs.GetInt("best", 0); set { Prefs.SetInt("best", value); Prefs.Save(); } }
+        public static int Runs { get => Prefs.GetInt("runs", 0); set { Prefs.SetInt("runs", value); Prefs.Save(); } }
+        public static int TotalMeters { get => Prefs.GetInt("total_m", 0); set { Prefs.SetInt("total_m", value); Prefs.Save(); } }
 
-        public static int Level(Up u) => PlayerPrefs.GetInt("up_" + (int)u, 0);
-        public static void SetLevel(Up u, int l) { PlayerPrefs.SetInt("up_" + (int)u, l); PlayerPrefs.Save(); }
+        public static int Level(Up u) => Prefs.GetInt("up_" + (int)u, 0);
+        public static void SetLevel(Up u, int l) { Prefs.SetInt("up_" + (int)u, l); Prefs.Save(); }
 
-        public static bool Owned(int car) => car == 0 || PlayerPrefs.GetInt("car_" + car, 0) == 1;
-        public static void Own(int car) { PlayerPrefs.SetInt("car_" + car, 1); PlayerPrefs.Save(); }
-        public static int Car { get => Mathf.Clamp(PlayerPrefs.GetInt("car", 0), 0, Cars.All.Length - 1); set { PlayerPrefs.SetInt("car", value); PlayerPrefs.Save(); } }
+        public static bool Owned(int car) => car == 0 || Prefs.GetInt("car_" + car, 0) == 1;
+        public static void Own(int car) { Prefs.SetInt("car_" + car, 1); Prefs.Save(); }
+        public static int Car { get => Mathf.Clamp(Prefs.GetInt("car", 0), 0, Cars.All.Length - 1); set { Prefs.SetInt("car", value); Prefs.Save(); } }
         public static int OwnedCount { get { int n = 0; for (int i = 0; i < Cars.All.Length; i++) if (Owned(i)) n++; return n; } }
-        public static string DriverName { get => PlayerPrefs.GetString("driver", ""); set { PlayerPrefs.SetString("driver", value); PlayerPrefs.Save(); } }
+        public static string DriverName { get => Prefs.GetString("driver", ""); set { Prefs.SetString("driver", value); Prefs.Save(); } }
         public static string DriverId
         {
             get
             {
-                string id = PlayerPrefs.GetString("driver_id", "");
-                if (id == "") { id = System.Guid.NewGuid().ToString("N").Substring(0, 12); PlayerPrefs.SetString("driver_id", id); PlayerPrefs.Save(); }
+                string id = Prefs.GetString("driver_id", "");
+                if (id == "") { id = System.Guid.NewGuid().ToString("N").Substring(0, 12); Prefs.SetString("driver_id", id); Prefs.Save(); }
                 return id;
             }
         }
 
-        public static bool PaintOwned(int p) => PlayerPrefs.GetInt("paint_" + p, 0) == 1;
-        public static void OwnPaint(int p) { PlayerPrefs.SetInt("paint_" + p, 1); PlayerPrefs.Save(); }
+        public static bool PaintOwned(int p) => Prefs.GetInt("paint_" + p, 0) == 1;
+        public static void OwnPaint(int p) { Prefs.SetInt("paint_" + p, 1); Prefs.Save(); }
         /// <summary>Paint for a car: -1 = its factory colour.</summary>
-        public static int Paint(int car) => PlayerPrefs.GetInt("paintsel_" + car, -1);
-        public static void SetPaint(int car, int p) { PlayerPrefs.SetInt("paintsel_" + car, p); PlayerPrefs.Save(); }
+        public static int Paint(int car) => Prefs.GetInt("paintsel_" + car, -1);
+        public static void SetPaint(int car, int p) { Prefs.SetInt("paintsel_" + car, p); Prefs.Save(); }
         /// <summary>Paint for a car: -1 factory colour, -2 signature paint (mastery 5), else a paint index.</summary>
         public static Color PaintColor(int car)
         {
@@ -206,7 +206,7 @@ namespace Highway
 
         // ---------- settings added in 0.4 ----------
         /// <summary>0 swipe, 1 tap left/right, 2 tilt.</summary>
-        public static int Steer { get => PlayerPrefs.GetInt("steer", 0); set { PlayerPrefs.SetInt("steer", value); PlayerPrefs.Save(); } }
+        public static int Steer { get => Prefs.GetInt("steer", 0); set { Prefs.SetInt("steer", value); Prefs.Save(); } }
         public static bool LeftHanded { get => B("lefty", false); set => SB("lefty", value); }
 
         /// <summary>Daily reward: returns the streak day (1..) if a reward is due today, else 0.</summary>
@@ -214,15 +214,15 @@ namespace Highway
         {
             coins = 0;
             var today = System.DateTime.Now.Date;
-            string last = PlayerPrefs.GetString("daily_last", "");
+            string last = Prefs.GetString("daily_last", "");
             if (last == today.ToString("yyyyMMdd")) return 0;
-            int streak = last == today.AddDays(-1).ToString("yyyyMMdd") ? PlayerPrefs.GetInt("daily_streak", 0) + 1 : 1;
-            PlayerPrefs.SetString("daily_last", today.ToString("yyyyMMdd"));
-            PlayerPrefs.SetInt("daily_streak", streak);
+            int streak = last == today.AddDays(-1).ToString("yyyyMMdd") ? Prefs.GetInt("daily_streak", 0) + 1 : 1;
+            Prefs.SetString("daily_last", today.ToString("yyyyMMdd"));
+            Prefs.SetInt("daily_streak", streak);
             int d = (streak - 1) % 7 + 1;
             coins = 50 + 25 * (d - 1) + (d == 7 ? 250 : 0);
             Coins += coins;
-            PlayerPrefs.Save();
+            Prefs.Save();
             return streak;
         }
     }
@@ -231,7 +231,7 @@ namespace Highway
     public static class Mastery
     {
         public const int MaxLevel = 10;
-        public static int Metres(int car) => PlayerPrefs.GetInt("mast_" + car, 0);
+        public static int Metres(int car) => Prefs.GetInt("mast_" + car, 0);
         /// <summary>Metres needed to reach a level (L2 2 km, L3 6 km, L4 12 km ... L10 90 km).</summary>
         public static int Need(int level) => 1000 * level * (level - 1);
         public static int Level(int car)
@@ -250,7 +250,7 @@ namespace Highway
         public static int Add(int car, int metres)
         {
             int before = Level(car);
-            PlayerPrefs.SetInt("mast_" + car, Metres(car) + metres);
+            Prefs.SetInt("mast_" + car, Metres(car) + metres);
             int after = Level(car);
             if (after > before && after >= MaxLevel) Save.Coins += 1000;
             return after > before ? after : 0;
@@ -278,7 +278,7 @@ namespace Highway
         };
         public static float Km => Save.TotalMeters / 1000f;
         public static int Reached { get { int n = 0; for (int i = 0; i < Stops.Length; i++) if (Km >= Stops[i].km) n = i; return n; } }
-        public static bool Claimed(int i) => i == 0 || PlayerPrefs.GetInt("trip_" + i, 0) == 1;
+        public static bool Claimed(int i) => i == 0 || Prefs.GetInt("trip_" + i, 0) == 1;
 
         /// <summary>Pays every newly reached stop; returns their names.</summary>
         public static System.Collections.Generic.List<string> ClaimNew()
@@ -287,12 +287,12 @@ namespace Highway
             for (int i = 1; i < Stops.Length; i++)
             {
                 if (Claimed(i) || Km < Stops[i].km) continue;
-                PlayerPrefs.SetInt("trip_" + i, 1);
+                Prefs.SetInt("trip_" + i, 1);
                 Save.Coins += Stops[i].coins;
                 if (Stops[i].paint >= 0) Save.OwnPaint(Stops[i].paint);
                 got.Add(Stops[i].name);
             }
-            PlayerPrefs.Save();
+            Prefs.Save();
             return got;
         }
     }
@@ -315,15 +315,15 @@ namespace Highway
         public static int Seed => 7919 * DayNo + 104729;
         public static Rule TodayRule => (Rule)(DayNo % 5);
         public static int Car => (DayNo * 7 + 3) % Cars.All.Length;
-        public static int Best => PlayerPrefs.GetString("daily_key", "") == Key ? PlayerPrefs.GetInt("daily_best", 0) : 0;
-        public static bool Played => PlayerPrefs.GetString("daily_key", "") == Key;
+        public static int Best => Prefs.GetString("daily_key", "") == Key ? Prefs.GetInt("daily_best", 0) : 0;
+        public static bool Played => Prefs.GetString("daily_key", "") == Key;
         /// <summary>Records a score; returns true on the first run of the day (bonus).</summary>
         public static bool Submit(int metres)
         {
             bool first = !Played;
-            if (first) { PlayerPrefs.SetString("daily_key", Key); PlayerPrefs.SetInt("daily_best", 0); }
-            if (metres > PlayerPrefs.GetInt("daily_best", 0)) PlayerPrefs.SetInt("daily_best", metres);
-            PlayerPrefs.Save();
+            if (first) { Prefs.SetString("daily_key", Key); Prefs.SetInt("daily_best", 0); }
+            if (metres > Prefs.GetInt("daily_best", 0)) Prefs.SetInt("daily_best", metres);
+            Prefs.Save();
             return first;
         }
     }
@@ -339,11 +339,11 @@ namespace Highway
                 return d.Year + "W" + w;
             }
         }
-        public static int Best => PlayerPrefs.GetString("week_key", "") == Key ? PlayerPrefs.GetInt("week_best", 0) : 0;
+        public static int Best => Prefs.GetString("week_key", "") == Key ? Prefs.GetInt("week_best", 0) : 0;
         public static void Submit(int metres)
         {
-            if (PlayerPrefs.GetString("week_key", "") != Key) { PlayerPrefs.SetString("week_key", Key); PlayerPrefs.SetInt("week_best", 0); }
-            if (metres > PlayerPrefs.GetInt("week_best", 0)) PlayerPrefs.SetInt("week_best", metres);
+            if (Prefs.GetString("week_key", "") != Key) { Prefs.SetString("week_key", Key); Prefs.SetInt("week_best", 0); }
+            if (metres > Prefs.GetInt("week_best", 0)) Prefs.SetInt("week_best", metres);
         }
     }
 }

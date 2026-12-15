@@ -69,11 +69,11 @@ namespace Highway
         public void PublishLb()
         {
             string name = DriverLabel.Replace("\"", "'").Replace("\\", "");
-            pendingLb = "{\"n\":\"" + name + "\",\"c\":" + Save.Car + ",\"b\":" + Save.Best +
+            pendingLb = "{\"n\":\"" + name + "\",\"c\":" + RunCar + ",\"b\":" + Save.Best +
                         ",\"dk\":\"" + (Daily.Played ? Daily.Key : "") + "\",\"ds\":" + Daily.Best +
                         ",\"wk\":\"" + Week.Key + "\",\"ws\":" + Week.Best + "}";
             // show my own entry straight away
-            board[Save.DriverId] = new LbEntry { id = Save.DriverId, name = DriverLabel, car = Save.Car, best = Save.Best, dayKey = Daily.Played ? Daily.Key : "", day = Daily.Best, weekKey = Week.Key, week = Week.Best, mine = true };
+            board[Save.DriverId] = new LbEntry { id = Save.DriverId, name = DriverLabel, car = RunCar, best = Save.Best, dayKey = Daily.Played ? Daily.Key : "", day = Daily.Best, weekKey = Week.Key, week = Week.Best, mine = true };
             EnsureNet();
         }
 
@@ -104,7 +104,7 @@ namespace Highway
             int m = (int)dist;
             if (daily)
             {
-                if (Daily.Submit(m)) { extra += 150; Toast("Daily challenge done: +150"); Stats.Add("dailies"); }
+                if (Daily.Submit(m)) { extra += 150; Toast("Daily challenge done: +150"); Stats.Add("dailies"); SeasonXp(100); }
             }
             else Week.Submit(m);
 
@@ -116,6 +116,7 @@ namespace Highway
             }
             foreach (var stop in RoadTrip.ClaimNew()) Toast("Road trip: reached " + stop + "!");
             Stats.Add("escapes", runEscapes); Stats.Add("pits", runPits); Stats.Add("twoway", runTwoWay);
+            SeasonXp(m / 10);
             PublishLb();
             return extra;
         }

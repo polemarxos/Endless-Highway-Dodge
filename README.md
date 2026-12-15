@@ -4,7 +4,7 @@
 
 A small Android endless driving game in Unity 6. You drive down a 3-lane highway, swipe to change lanes around the traffic, and pick up fuel cans before the tank runs out. The speed keeps going up.
 
-## Game (0.4.1)
+## Game (0.5.0)
 - **Swipe left/right** to change lanes. Traffic comes in rows, and there is always a lane you can reach.
 - **Fuel**: the tank drains as you drive (faster at high speed). Red fuel cans refill it. Run dry and you coast to a stop.
 - **Coins** in lines on the road, **near-miss bonus** for passing a car at the last moment, with combos.
@@ -23,6 +23,10 @@ A small Android endless driving game in Unity 6. You drive down a 3-lane highway
 - **Extreme weather**: fog, sandstorm (desert), black ice patches (snow, the car slides), thunderstorms with lightning (night).
 - **Daily challenge** (seed, car and rule from the date), **leaderboards** on the Agora server (retained `bg/highway/lb/<id>`: today / week / all time), **road trip map** (stops by total km, coins and exclusive paints), **car mastery** (levels by metres driven per car).
 - **Controls**: swipe, tap halves or tilt; left-handed HUD; vibration pulses. **Crashes**: debris, sparks, slow-motion crash camera.
+- **Tuning** (`Progress.cs` Tuning, per car `tune_<car>_<part>`): Engine (+5% nitro boost, +12% pick-up), Tyres (+5% steering, grip on ice/rain), Fuel System (-5% fuel) per level, 5 levels.
+- **Season pass** (`Season`): monthly (UTC), 30 tiers x 250 XP; XP = 100/km, 50/mission, 100/daily; coins every tier, a tuning voucher every 5th, 3000 + voucher at 30.
+- **Cloud save** (`Prefs.cs` + `GameManager.UI4.cs`): every save key goes through `Prefs`, which remembers the key names; the whole save is posted retained on `bg/highway/save/<10-char private code>` a few seconds after it changes. Restore = subscribe to another code, show coins/best/km, replace.
+- **Friends** (`Friends`): 6-char driver codes in `friends`; star toggle in Ranks, friends-only filter, friends first in Ghosts.
 - **Two cameras**: chase camera or driver's view (dashboard, steering wheel).
 - **Graphics**: physically based shading (glossy paint, glass, chrome), real-time shadows and reflections, gradient sky with sun, stars and distant hills, textured and wet asphalt, bloom + tone mapping. A Low setting turns the expensive parts off.
 - **Sound**: live engine synthesis (RPM through a 6-speed gearbox, combustion pulses through resonant filters), tyre/wind/rain loops and layered effects.
@@ -58,6 +62,9 @@ Assets/Highway/Scripts/
   GameManager.Online.cs   leaderboards, daily challenge, end-of-run progression
   GameManager.Crash.cs    debris and sparks
   GameManager.UI3.cs      ranks, road trip map, event HUD
+  GameManager.UI4.cs      season, friends, cloud save, tuning tab
+  Progress.cs        tuning, vouchers, season, friends, cloud code
+  Prefs.cs           PlayerPrefs wrapper with key tracking, export/import
   EventArt.cs        gantries, fuel station, signs, black ice, centre line
   Haptics.cs         short vibrations
   Achievements.cs    the awards

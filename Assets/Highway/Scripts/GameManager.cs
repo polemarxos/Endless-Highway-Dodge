@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Highway
 {
-    public enum Screen2 { Title, Garage, Missions, Settings, Run, Pause, Over, Ghosts, Awards, Ranks, Map }
+    public enum Screen2 { Title, Garage, Missions, Settings, Run, Pause, Over, Ghosts, Awards, Ranks, Map, Season, Friends, Cloud }
 
     /// <summary>Run flow: driving, traffic, pickups, power-ups, near misses, fuel, crashes, day/night and rain.</summary>
     public partial class GameManager : MonoBehaviour
@@ -83,6 +83,7 @@ namespace Highway
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Input.multiTouchEnabled = false;
 
+            Prefs.Scan();
             World.InitMaterials();
             cam = Camera.main;
             if (cam == null) { cam = new GameObject("Main Camera").AddComponent<Camera>(); cam.tag = "MainCamera"; cam.gameObject.AddComponent<AudioListener>(); }
@@ -434,12 +435,13 @@ namespace Highway
             }
             screen = Screen2.Over;
             TrackMissions();
-            earned = Mathf.FloorToInt(coinsRun);
-            earned += Progression();
-            Save.Coins += earned;
+            // record the run first: leaderboards and the road trip read these
             if ((int)dist > Save.Best) { Save.Best = (int)dist; newBest = true; }
             Save.Runs++;
             Save.TotalMeters += (int)dist;
+            earned = Mathf.FloorToInt(coinsRun);
+            earned += Progression();
+            Save.Coins += earned;
             // lifetime stats (achievements check themselves)
             Stats.Max("best", (int)dist); Stats.Add("km", (int)dist);
             Stats.Max("near_run", nearMisses); Stats.Add("near", nearMisses);
@@ -449,7 +451,7 @@ namespace Highway
             Stats.Add("gaveway", runGaveWay); Stats.Add("roadworks", runRoadworks); Stats.Add("honks", runHonks);
             Stats.Add("cockpit_m", (int)cockpitM);
             Achievements.CheckAll();
-            PlayerPrefs.Save();
+            Prefs.Save();
         }
         public int earned;
         public bool NewBest => newBest;
@@ -470,6 +472,7 @@ namespace Highway
             if (Input.GetKeyDown(KeyCode.Escape)) OnBack();
 
             NetTick();
+            CloudUpdate();
             if (screen != Screen2.Run) Sfx.I.Siren(0f);
             if (screen == Screen2.Run) RunUpdate(dt);
             else if (screen != Screen2.Pause && screen != Screen2.Over) MenuUpdate(dt);
@@ -487,7 +490,9 @@ namespace Highway
                 case Screen2.Run: if (!crashed) screen = Screen2.Pause; break;
                 case Screen2.Pause: screen = Screen2.Run; break;
                 case Screen2.Garage: BackFromGarage(); break;
-                case Screen2.Missions: case Screen2.Settings: case Screen2.Ghosts: case Screen2.Awards: case Screen2.Ranks: case Screen2.Map: screen = Screen2.Title; break;
+                case Screen2.Missions: case Screen2.Settings: case Screen2.Ghosts: case Screen2.Awards: case Screen2.Ranks: case Screen2.Map: case Screen2.Season: screen = Screen2.Title; break;
+                case Screen2.Friends: screen = friendsBack; break;
+                case Screen2.Cloud: screen = Screen2.Settings; break;
                 case Screen2.Over: GoTitle(); break;
                 case Screen2.Title: Application.Quit(); break;
             }
@@ -496,6 +501,7 @@ namespace Highway
         void OnApplicationPause(bool paused)
         {
             if (paused && screen == Screen2.Run && !crashed) screen = Screen2.Pause;
+            if (paused) CloudUploadNow();
         }
 
         void MenuUpdate(float dt)
@@ -527,7 +533,7 @@ namespace Highway
             if (screen == Screen2.Garage)
                 pos = target + new Vector3(Mathf.Sin(a * 1.4f) * 13f, 3.6f, Mathf.Cos(a * 1.4f) * 13f);
             else
-                pos = target + new Vector3(Mathf.Sin(a) * 4f + 5f, 3.0f, 9.5f + Mathf.Cos(a) * 1.5f);
+                pos = target + new Vector3(-(Mathf.Sin(a) * 1.5f + 3.0f), 3.0f, 9.5f + Mathf.Cos(a) * 1.5f); // over the road, on the side with no lamp posts
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, dt * 2.5f);
             // look below the car in the garage so it sits in the top half, above the panel
             // look a little below the car on the title so it sits between the logo and the buttons
@@ -546,10 +552,10 @@ namespace Highway
 
             // ----- speed and fuel -----
             float baseSpeed = StartSpeed + MaxSpeedGain * Difficulty;
-            float target = baseSpeed * (nitroT > 0f ? NitroMul : 1f);
+            float target = baseSpeed * (nitroT > 0f ? 1f + (NitroMul - 1f) * Tuning.NitroBoost : 1f);
             if (crashed) speed = Mathf.MoveTowards(speed, 0f, 45f * dt);
             else if (outOfFuel) speed = Mathf.MoveTowards(speed, 0f, 9f * dt);
-            else speed = Mathf.MoveTowards(speed, target, (nitroT > 0f ? 30f : 12f) * dt);
+            else speed = Mathf.MoveTowards(speed, target, (nitroT > 0f ? 30f : 12f) * Tuning.Pickup * dt);
 
             float move = speed * dt;
             dist += move;
@@ -558,7 +564,7 @@ namespace Highway
             if (testDrive && runTime > 40f && !crashed) { EndRun(); return; }
             if (!crashed && !outOfFuel && nitroT <= 0f && !testDrive)
             {
-                float perM = (0.085f + speed * 0.0011f) * CurCar.fuelUse;
+                float perM = (0.085f + speed * 0.0011f) * CurCar.fuelUse * Tuning.FuelUse;
                 fuel -= perM * move;
                 if (fuel <= 0f)
                 {
@@ -581,8 +587,8 @@ namespace Highway
             // Lane change as a damped spring: the car eases out, swings across and settles. Dry road is
             // critically damped; on a wet road the damping drops, so it slides a little past the lane.
             float tx = World.LaneX(targetLane);
-            float w = Upgrades.SteerRate * CurCar.handling * (iceT > 0f ? 0.55f : 1f);
-            float zeta = iceT > 0f ? 0.28f : Mathf.Lerp(1f, 0.6f, rainK);
+            float w = Upgrades.SteerRate * CurCar.handling * Tuning.Steer * (iceT > 0f ? Mathf.Lerp(0.55f, 1f, Tuning.Grip) : 1f);
+            float zeta = iceT > 0f ? Mathf.Lerp(0.28f, 1f, Tuning.Grip) : Mathf.Lerp(1f, 0.6f, rainK * (1f - Tuning.Grip));
             float ax = (tx - px) * w * w - 2f * zeta * w * pvx;
             ax = Mathf.Clamp(ax, -90f, 90f);
             pvx += ax * dt;

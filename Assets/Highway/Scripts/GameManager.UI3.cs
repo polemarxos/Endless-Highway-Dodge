@@ -7,6 +7,7 @@ namespace Highway
     public partial class GameManager
     {
         int ranksTab;
+        bool friendsOnly;
 
         // ---------- leaderboards ----------
 
@@ -32,7 +33,16 @@ namespace Highway
                 Txt(new Rect(info.x + 24, info.y, info.width - 48, info.height), ranksTab == 1 ? "Best distance this week (normal runs). Resets every Monday." : "Best distance ever.", 22, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
             y = info.yMax + 16;
 
+            // friends filter and list
+            RR(new Rect(24, y, VW - 48, 64), new Color(1, 1, 1, 0.05f), 18);
+            Icon(new Rect(40, y + 16, 32, 32), "star", Gold);
+            Txt(new Rect(84, y, 260, 64), "FRIENDS ONLY", 22, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+            friendsOnly = Switch(new Rect(300, y + 10, 88, 44), friendsOnly);
+            if (Btn(new Rect(VW - 264, y + 6, 230, 52), "FRIENDS (" + Friends.Codes.Count + ")", Slate, null, 20, true, 16)) { friendsBack = Screen2.Ranks; screen = Screen2.Friends; }
+            y += 76;
+
             var list = Ranked(ranksTab);
+            if (friendsOnly) list = list.FindAll(e => e.mine || Friends.Is(e.id));
             int myRank = list.FindIndex(e => e.mine) + 1;
             Txt(new Rect(30, y, VW - 60, 36), (myRank > 0 ? "YOU ARE #" + myRank + " OF " + list.Count : list.Count + " DRIVERS") + "  ·  " + NetStatus.ToUpper(), 20, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
             y += 42;
@@ -51,7 +61,14 @@ namespace Highway
                 RR(r, e.mine ? new Color(1f, 0.42f, 0.17f, 0.2f) : new Color(1, 1, 1, i % 2 == 0 ? 0.05f : 0.025f), 16);
                 Color rc = i == 0 ? Gold : i == 1 ? Pal.H("CFD8DC") : i == 2 ? Pal.H("D7A47A") : Muted;
                 Txt(new Rect(r.x + 8, r.y, 60, r.height), (i + 1).ToString(), 30, rc, TextAnchor.MiddleCenter, F.Title, 0f);
-                Icon(new Rect(r.x + 76, r.y + (r.height - 34) * 0.5f, 34, 34), "car", Muted);
+                var star = new Rect(r.x + 70, r.y + (r.height - 46) * 0.5f, 46, 46);
+                if (e.mine) Icon(new Rect(star.x + 6, star.y + 6, 34, 34), "car", Muted);
+                else
+                {
+                    bool fr = Friends.Is(e.id);
+                    Icon(new Rect(star.x + 6, star.y + 6, 34, 34), "star", fr ? Gold : new Color(1, 1, 1, 0.22f));
+                    if (GUI.Button(star, GUIContent.none, GUIStyle.none) && !dragged) { Friends.Toggle(e.id); Sfx.I.Play("click"); Toast(fr ? e.name + " removed from friends" : e.name + " added to friends"); }
+                }
                 Txt(new Rect(r.x + 122, r.y + 4, r.width - 330, 40), e.name, 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
                 Txt(new Rect(r.x + 122, r.y + 38, r.width - 330, 30), Cars.All[e.car].name + (e.mine ? "  ·  you" : ""), 18, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
                 Txt(new Rect(r.xMax - 210, r.y, 196, r.height), Score(e, ranksTab).ToString("N0") + " m", 28, Color.white, TextAnchor.MiddleRight, F.Bold, 0f);
@@ -106,6 +123,12 @@ namespace Highway
                 bool right = c.x < inner.width * 0.5f;
                 var lab = new Rect(right ? c.x + 46 : c.x - 46 - 300, c.y - 46, 300, 96);
                 var al = right ? TextAnchor.UpperLeft : TextAnchor.UpperRight;
+                // a dark chip behind the label so the route never runs through the text
+                string l2 = st.km + " km" + (st.coins > 0 ? "  ·  +" + st.coins + " coins" : "");
+                float tw = Mathf.Max(St(26, al, F.Bold).CalcSize(new GUIContent(st.name.ToUpper())).x,
+                           Mathf.Max(St(19, al, F.Semi).CalcSize(new GUIContent(l2)).x, St(18, al, F.Semi).CalcSize(new GUIContent(st.blurb)).x));
+                tw = Mathf.Min(tw, lab.width) + 24f;
+                RR(new Rect(right ? lab.x - 12f : lab.xMax - tw + 12f, lab.y - 6f, tw, lab.height + 2f), new Color(0.06f, 0.07f, 0.1f, 0.94f), 14);
                 Txt(new Rect(lab.x, lab.y, lab.width, 36), st.name.ToUpper(), 26, got ? Color.white : Muted, al, F.Bold, 0.4f);
                 Txt(new Rect(lab.x, lab.y + 32, lab.width, 30), st.km + " km" + (st.coins > 0 ? "  ·  +" + st.coins + " coins" : ""), 19, got ? Gold : Muted, al, F.Semi, 0f);
                 Txt(new Rect(lab.x, lab.y + 58, lab.width, 30), st.blurb, 18, Muted, al, F.Semi, 0f);
@@ -121,6 +144,18 @@ namespace Highway
             RR(new Rect(me.x - 26, me.y - 26 + bob, 52, 52), Primary, 26);
             Icon(new Rect(me.x - 16, me.y - 16 + bob, 32, 32), "car", Color.white);
             EndScroll(inner, "map", H);
+        }
+
+        /// <summary>A status pill centred on screen, its width fitted to the text.</summary>
+        void TagPill(float y, Color bg, string icon, string text)
+        {
+            float tw = St(22, TextAnchor.MiddleCenter, F.Bold).CalcSize(new GUIContent(text)).x;
+            float w = Mathf.Min(VW - 40f, tw + 96f), h = 52f;
+            var r = new Rect(VW * 0.5f - w * 0.5f, y, w, h);
+            RR(r, bg, h * 0.5f);
+            RRLine(r, Line, h * 0.5f, 2f);
+            Icon(new Rect(r.x + 16, r.y + 12, 28, 28), icon, Color.white);
+            Txt(new Rect(r.x + 52, r.y, r.width - 72, h), text, 22, Color.white, TextAnchor.MiddleCenter, F.Bold, 0.3f);
         }
 
         // ---------- HUD for 0.4 events ----------
@@ -140,7 +175,7 @@ namespace Highway
             else if (route < 0) { tag = "SAFE ROUTE"; tc = new Color(0.1f, 0.5f, 0.25f, 0.9f); }
             else if (daily) { tag = "DAILY  ·  " + Daily.RuleNames[(int)Daily.TodayRule].ToUpper(); tc = new Color(0.06f, 0.46f, 0.43f, 0.9f); }
             if (tag != null && raceGhost == null && !testDrive)
-                Pill(new Rect(VW * 0.5f - 170, top + 246, 340, 52), tc, chase ? "shield" : daily ? "flag" : "road", Color.white, tag, 22, Color.white);
+                TagPill(top + 246, tc, chase ? "shield" : daily ? "flag" : "road", tag);
 
             // bust meter
             if (chase && bustT > 0.05f)
