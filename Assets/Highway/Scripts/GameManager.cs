@@ -1147,11 +1147,15 @@ namespace Highway
                 return;
             }
             cam.nearClipPlane = 0.3f;
-            Vector3 pos = new Vector3(px * 0.55f, 4.4f - sp01 * 0.4f, -8.0f + sp01 * 0.6f);
-            Vector3 look = new Vector3(px * 0.35f, 1.0f, 12f);
+            // follow the car most of the way into a side lane: on tall, narrow phones a looser follow cut it off
+            Vector3 pos = new Vector3(px * 0.82f, 4.4f - sp01 * 0.4f, -8.0f + sp01 * 0.6f);
+            Vector3 look = new Vector3(px * 0.72f, 1.0f, 12f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, dt * 6f) + jitter;
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(look - cam.transform.position), dt * 8f);
-            float fov = 58f + sp01 * 6f + (nitroT > 0f ? 12f : 0f);
+            // keep at least ~32 degrees across, however tall the screen
+            float aspect = Mathf.Max(0.3f, cam.aspect);
+            float minV = 2f * Mathf.Atan(Mathf.Tan(16f * Mathf.Deg2Rad) / aspect) * Mathf.Rad2Deg;
+            float fov = Mathf.Clamp(Mathf.Max(58f, minV), 58f, 70f) + sp01 * 6f + (nitroT > 0f ? 12f : 0f);
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, dt * 3f);
         }
 
