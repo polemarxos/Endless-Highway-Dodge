@@ -359,6 +359,8 @@ namespace Highway
             var c = cars[cars.Count - 1];
             c.emergency = true;
             c.spd = speed + 10f;
+            c.indL.GetComponent<MeshFilter>().sharedMesh = BeaconMesh(type, -1);
+            c.indR.GetComponent<MeshFilter>().sharedMesh = BeaconMesh(type, 1);
             emergencyCar = c;
         }
 
@@ -366,8 +368,9 @@ namespace Highway
         {
             float z = c.t.position.z;
             sirenT += dt;
-            bool blink = Mathf.Repeat(Time.time * 3f, 1f) < 0.5f;
+            bool blink = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f;
             c.indL.SetActive(blink); c.indR.SetActive(!blink);
+            c.glow.SetActive(true);
             float want = speed + 10f;
             // traffic ahead in its lane: change lane or slow down
             if (!c.Changing && !LaneClear(c, c.lane, z + c.half.x, z + c.half.x + 22f))
@@ -387,19 +390,34 @@ namespace Highway
             // the player is in its way: follow behind, flashing
             bool behindPlayer = z < 0f && z > -14f;
             bool playerInLane = Mathf.Abs(World.LaneX(c.Changing ? c.laneTo : c.lane) - px) < 1.8f;
-            if (behindPlayer && playerInLane)
+            if (behindPlayer && playerInLane && !c.Changing)
             {
                 want = Mathf.Min(want, speed - 0.5f);
                 c.blockT += dt;
-                if (c.blockT > 4f && c.blockT - dt <= 4f)
+                if (c.blockT > 2.5f)
                 {
-                    int pen = Mathf.Min(20, Mathf.FloorToInt(coinsRun));
-                    coinsRun -= pen;
-                    ShowEvent("YOU BLOCKED THE " + (c.type == CarArt.Ambulance ? "AMBULANCE" : "POLICE") + (pen > 0 ? "  -" + pen : ""), 2.5f);
+                    if (c.blockT - dt <= 2.5f)
+                    {
+                        int pen = Mathf.Min(10, Mathf.FloorToInt(coinsRun));
+                        coinsRun -= pen;
+                        ShowEvent("YOU BLOCKED THE " + (c.type == CarArt.Ambulance ? "AMBULANCE" : "POLICE") + (pen > 0 ? "  -" + pen : ""), 2.5f);
+                    }
+                    // go round the player through a free lane
+                    foreach (int dir in Random.value < 0.5f ? new[] { -1, 1 } : new[] { 1, -1 })
+                    {
+                        int nl = c.lane + dir;
+                        if (nl < 0 || nl > 2 || nl == rwLane) continue;
+                        if (Mathf.Abs(World.LaneX(nl) - World.LaneX(targetLane)) < 1f) continue;
+                        if (!LaneClear(c, nl, z - c.half.x - 4f, z + c.half.x + 30f)) continue;
+                        c.laneTo = nl; c.laneT = 0f; c.signalT = 0f;
+                        break;
+                    }
                 }
             }
+            // once it has been blocked, it drives past without a reward
+            if (!c.gaveWay && z > pHalf.x + c.half.x && c.blockT >= 2.5f) c.gaveWay = true;
             c.spd = Mathf.MoveTowards(c.spd, want, dt * 14f);
-            if (!c.gaveWay && z > pHalf.x + c.half.x && c.blockT < 4f)
+            if (!c.gaveWay && z > pHalf.x + c.half.x && c.blockT < 2.5f)
             {
                 c.gaveWay = true;
                 runGaveWay++;
@@ -408,6 +426,34 @@ namespace Highway
                 Popup(new Vector3(c.t.position.x, 2.6f, 4f), "GAVE WAY +" + v, Pal.H("80DEEA"));
             }
             if (z > SpawnZ + 40f && emergencyCar == c) emergencyCar = null;
+        }
+
+        static readonly Dictionary<int, Mesh> beaconMeshes = new Dictionary<int, Mesh>();
+
+        /// <summary>Big soft red (left) or blue (right) flash around the roof light bar.</summary>
+        static Mesh BeaconMesh(int type, int side)
+        {
+            int key = type * 10 + side + 1;
+            if (beaconMeshes.TryGetValue(key, out var m)) return m;
+            var s = CarArt.SpecFor(type);
+            float y = (type == CarArt.Ambulance ? s.roof : s.roof) + 0.12f;
+            float z = type == CarArt.Ambulance ? s.L * 0.5f - s.wsTop * s.L - 0.1f : s.L * 0.5f - (s.wsTop + s.roofEnd) * 0.5f * s.L;
+            Color c = side < 0 ? new Color(1f, 0.1f, 0.08f, 0.9f) : new Color(0.15f, 0.35f, 1f, 0.9f);
+            Color e = new Color(c.r, c.g, c.b, 0f);
+            var mb = new MB();
+            Vector3 cen = new Vector3(side * 0.3f, y, z);
+            // two crossed discs so the flash shows from behind and from the side
+            for (int plane = 0; plane < 2; plane++)
+                for (int k = 0; k < 12; k++)
+                {
+                    float a0 = k * Mathf.PI / 6f, a1 = (k + 1) * Mathf.PI / 6f;
+                    Vector3 d0 = plane == 0 ? new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0) : new Vector3(0, Mathf.Sin(a0), Mathf.Cos(a0));
+                    Vector3 d1 = plane == 0 ? new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0) : new Vector3(0, Mathf.Sin(a1), Mathf.Cos(a1));
+                    mb.TriC(cen, cen + d0 * 1.1f, cen + d1 * 1.1f, c, e, e);
+                }
+            m = mb.Build("beacon");
+            beaconMeshes[key] = m;
+            return m;
         }
 
         // ---------- per-frame events ----------
@@ -453,6 +499,7 @@ namespace Highway
                 nextEmergency = dist + Random.Range(1300f, 2400f);
             }
             if (emergencyCar != null && !cars.Contains(emergencyCar)) emergencyCar = null;
+            UpdateMirror(dt);
             Sfx.I.Siren(emergencyCar != null && emergencyCar.t.position.z < 60f ? Mathf.Clamp01(1f - Mathf.Abs(emergencyCar.t.position.z) / 70f) : 0f);
 
             // interceptor: traffic ahead moves aside by itself
@@ -469,6 +516,33 @@ namespace Highway
                 case Biome.Snow: return "Snowy pass";
                 default: return "Countryside";
             }
+        }
+
+        // ---------- rear-view mirror (shown while an emergency vehicle is coming) ----------
+
+        Camera mirrorCam;
+        public RenderTexture mirrorRT;
+        public float mirrorK;
+
+        void UpdateMirror(float dt)
+        {
+            bool want = screen == Screen2.Run && !crashed && (emergencyWarn > 0f || (emergencyCar != null && emergencyCar.t.position.z < 6f));
+            mirrorK = Mathf.MoveTowards(mirrorK, want ? 1f : 0f, dt * 4f);
+            if (mirrorK <= 0f) { if (mirrorCam != null) mirrorCam.enabled = false; return; }
+            if (mirrorCam == null)
+            {
+                mirrorRT = new RenderTexture(384, 128, 16) { name = "mirror" };
+                mirrorCam = new GameObject("Mirror").AddComponent<Camera>();
+                mirrorCam.targetTexture = mirrorRT;
+                mirrorCam.fieldOfView = 22f;
+                mirrorCam.nearClipPlane = 0.5f; mirrorCam.farClipPlane = 140f;
+                mirrorCam.cullingMask = ~(1 << PlayerLayer);
+                mirrorCam.clearFlags = CameraClearFlags.Skybox;
+                mirrorCam.allowHDR = false; mirrorCam.allowMSAA = false;
+            }
+            mirrorCam.enabled = true;
+            mirrorCam.transform.position = new Vector3(px, 1.7f, 0.5f);
+            mirrorCam.transform.rotation = Quaternion.Euler(4f, 180f, 0f);
         }
 
         // ---------- damage ----------

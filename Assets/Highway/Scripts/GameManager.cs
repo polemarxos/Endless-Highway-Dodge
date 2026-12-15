@@ -252,7 +252,15 @@ namespace Highway
                 pg.layer = PlayerLayer;
                 plate = pg.AddComponent<TextMesh>();
                 var f = Resources.Load<Font>("Fonts/Rajdhani-Bold");
-                if (f != null) { plate.font = f; pg.GetComponent<MeshRenderer>().sharedMaterial = f.material; }
+                if (f != null)
+                {
+                    plate.font = f;
+                    var ts = Shader.Find("Highway/Text");
+                    var pm = ts != null ? new Material(ts) { mainTexture = f.material.mainTexture } : f.material;
+                    pg.GetComponent<MeshRenderer>().sharedMaterial = pm;
+                    // the font atlas is rebuilt when new letters are added: keep the material pointing at it
+                    Font.textureRebuilt += font => { if (font == f && pm != null) pm.mainTexture = f.material.mainTexture; };
+                }
                 plate.anchor = TextAnchor.MiddleCenter;
                 plate.alignment = TextAlignment.Center;
                 plate.fontSize = 64;
@@ -401,6 +409,7 @@ namespace Highway
             popups.Clear();
             if (ghostCar != null) ghostCar.SetActive(false);
             emergencyCar = null;
+            mirrorK = 0f; if (mirrorCam != null) mirrorCam.enabled = false;
             player.transform.rotation = Quaternion.identity;
             player.transform.position = Vector3.zero;
         }
@@ -509,12 +518,13 @@ namespace Highway
             if (screen == Screen2.Garage)
                 pos = target + new Vector3(Mathf.Sin(a * 1.4f) * 13f, 3.6f, Mathf.Cos(a * 1.4f) * 13f);
             else
-                pos = target + new Vector3(Mathf.Sin(a) * 4.5f + 3.5f, 2.6f, 8.5f + Mathf.Cos(a) * 1.5f);
+                pos = target + new Vector3(Mathf.Sin(a) * 4f + 5f, 3.0f, 9.5f + Mathf.Cos(a) * 1.5f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, dt * 2.5f);
             // look below the car in the garage so it sits in the top half, above the panel
-            Vector3 lookAt = screen == Screen2.Garage ? target + Vector3.down * 3.6f : target + Vector3.up * 1.4f;
+            // look a little below the car on the title so it sits between the logo and the buttons
+            Vector3 lookAt = screen == Screen2.Garage ? target + Vector3.down * 3.6f : target + Vector3.down * 0.9f;
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(lookAt - cam.transform.position), dt * 4f);
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, screen == Screen2.Garage ? 48f : 55f, dt * 3f);
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, screen == Screen2.Garage ? 48f : 50f, dt * 3f);
             cam.nearClipPlane = 0.3f;
         }
 

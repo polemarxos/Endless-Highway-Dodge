@@ -48,31 +48,31 @@ namespace Highway
         void TitleUI()
         {
             float top = TopInset + 18;
-            GUI.DrawTexture(new Rect(0, 0, VW, top + 520), tShade, ScaleMode.StretchToFill, true, 0, new Color(1, 1, 1, 0.55f), 0, 0);
+            GUI.DrawTexture(new Rect(0, 0, VW, top + 380), tShade, ScaleMode.StretchToFill, true, 0, new Color(1, 1, 1, 0.5f), 0, 0);
             if (Btn(new Rect(20, top, 84, 84), "", Slate, "gear", 30, true, 24)) screen = Screen2.Settings;
             if (Save.Best > 0) Pill(new Rect(118, top + 10, 230, 64), Ink, "trophy", Gold, Save.Best.ToString("N0") + " m", 30, Color.white);
             CoinPill(new Rect(VW - 250, top + 10, 230, 64), Save.Coins);
 
-            float ly = top + 130;
+            // compact logo at the top, so the car shows in the middle of the screen
+            float ly = top + 100;
             float slide = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(screenT * 2.5f));
-            Txt(new Rect(0, ly, VW, 80), "ENDLESS", 62, new Color(Primary.r, Primary.g, Primary.b, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
-            Txt(new Rect(0, ly + 64, VW, 110), "HIGHWAY", 96, new Color(1, 1, 1, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
-            Txt(new Rect(0, ly + 158, VW, 90), "DODGE", 78, new Color(1, 1, 1, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
-            RR(new Rect(VW * 0.5f - 90 * slide, ly + 252, 180 * slide, 8), Primary, 4);
-            Pill(new Rect(VW * 0.5f - 60, ly + 270, 120, 40), new Color(1f, 0.42f, 0.17f, 0.25f), null, Color.white, "BETA", 22, Pal.H("FFB088"));
+            Txt(new Rect(0, ly, VW, 60), "ENDLESS", 46, new Color(Primary.r, Primary.g, Primary.b, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
+            Txt(new Rect(0, ly + 46, VW, 90), "HIGHWAY DODGE", 64, new Color(1, 1, 1, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
+            RR(new Rect(VW * 0.5f - 80 * slide, ly + 136, 160 * slide, 6), Primary, 3);
+            Pill(new Rect(VW * 0.5f - 52, ly + 152, 104, 36), new Color(1f, 0.42f, 0.17f, 0.3f), null, Color.white, "BETA", 20, Pal.H("FFB088"));
 
-            float bh = 540;
+            float bh = 420;
             var card = new Rect(24, VH - BotInset - bh - 20, VW - 48, bh);
             Panel(card, 32);
             var def = Cars.All[Save.Car];
-            Icon(new Rect(card.x + 30, card.y + 26, 44, 44), "car", Save.PaintColor(Save.Car));
-            Txt(new Rect(card.x + 86, card.y + 20, 400, 56), def.name.ToUpper(), 36, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Txt(new Rect(card.x + 86, card.y + 62, card.width - 120, 40), def.perkText, 24, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
-            if (Btn(new Rect(card.x + 24, card.y + 116, card.width - 48, 124), "DRIVE", Primary, "play", 56)) StartRun();
-            float bw = (card.width - 48 - 16) * 0.5f;
-            if (Btn(new Rect(card.x + 24, card.y + 262, bw, 104), "GARAGE", Blue, "car", 34)) { screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; }
-            var mr = new Rect(card.x + 24 + bw + 16, card.y + 262, bw, 104);
-            if (Btn(mr, "MISSIONS", Purple, "flag", 34)) screen = Screen2.Missions;
+            Icon(new Rect(card.x + 28, card.y + 20, 40, 40), "car", Save.PaintColor(Save.Car));
+            Txt(new Rect(card.x + 80, card.y + 14, 260, 52), def.name.ToUpper(), 32, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+            Txt(new Rect(card.x + 250, card.y + 14, card.width - 274, 52), def.perkText, 20, Muted, TextAnchor.MiddleRight, F.Semi, 0f);
+            if (Btn(new Rect(card.x + 20, card.y + 76, card.width - 40, 108), "DRIVE", Primary, "play", 50)) StartRun();
+            float bw = (card.width - 40 - 14) * 0.5f;
+            if (Btn(new Rect(card.x + 20, card.y + 202, bw, 86), "GARAGE", Blue, "car", 30)) { screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; }
+            var mr = new Rect(card.x + 20 + bw + 14, card.y + 202, bw, 86);
+            if (Btn(mr, "MISSIONS", Purple, "flag", 30)) screen = Screen2.Missions;
             int cl = Missions.Claimable;
             if (cl > 0)
             {
@@ -82,8 +82,8 @@ namespace Highway
                 RRLine(b, Color.white, b.width * 0.5f, 3f);
                 Txt(b, cl.ToString(), 30, Color.white, TextAnchor.MiddleCenter, F.Bold, 0f);
             }
-            if (Btn(new Rect(card.x + 24, card.y + 386, bw, 104), "GHOST RACE", Pal.H("0EA5A4"), "eye", 32)) { screen = Screen2.Ghosts; EnsureNet(); }
-            if (Btn(new Rect(card.x + 24 + bw + 16, card.y + 386, bw, 104), "AWARDS  " + Achievements.Count + "/" + Achievements.All.Length, Pal.H("B45309"), "trophy", 30)) screen = Screen2.Awards;
+            if (Btn(new Rect(card.x + 20, card.y + 306, bw, 86), "GHOST RACE", Pal.H("0EA5A4"), "eye", 28)) { screen = Screen2.Ghosts; EnsureNet(); }
+            if (Btn(new Rect(card.x + 20 + bw + 14, card.y + 306, bw, 86), "AWARDS  " + Achievements.Count + "/" + Achievements.All.Length, Pal.H("B45309"), "trophy", 28)) screen = Screen2.Awards;
 
             if (dailyDay > 0) DailyPopup();
         }
@@ -477,6 +477,17 @@ namespace Highway
                 RR(r, f ? new Color(0.9f, 0.1f, 0.1f, 0.85f) : new Color(0.1f, 0.3f, 1f, 0.85f), 30);
                 Txt(r, "MAKE WAY", 24, Color.white, TextAnchor.MiddleCenter, F.Bold, 0.3f);
                 GUI.DrawTexture(new Rect(lx - 20, r.yMax + 6, 40, 40), Icons.Get("back"), ScaleMode.ScaleToFit, true, 0, Color.white, 0, 0);
+            }
+
+            // rear-view mirror (flipped left-right like a real mirror)
+            if (mirrorK > 0f && mirrorRT != null)
+            {
+                float mw = 420f, mh = 140f;
+                var mr = new Rect(VW * 0.5f - mw * 0.5f, top + 380 - (1f - mirrorK) * 40f, mw, mh);
+                bool f = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f;
+                RR(new Rect(mr.x - 8, mr.y - 8, mr.width + 16, mr.height + 16), f ? new Color(0.9f, 0.1f, 0.1f, 0.9f * mirrorK) : new Color(0.15f, 0.35f, 1f, 0.9f * mirrorK), 26);
+                GUI.DrawTextureWithTexCoords(mr, mirrorRT, new Rect(1f, 0f, -1f, 1f), false);
+                Txt(new Rect(mr.x, mr.yMax + 10, mr.width, 30), "REAR VIEW", 18, new Color(1, 1, 1, 0.8f * mirrorK), TextAnchor.MiddleCenter, F.Bold, 0.5f);
             }
 
             // ghost gap
