@@ -776,20 +776,24 @@ namespace Highway
             float hw = hs.y - 0.3f, back = -hs.x - 0.06f, front = hs.x + 0.05f;
             float ty = TailY(body);
             if (body == Moto) hw = 0.02f;
-            Color tail = new Color(1f, 0.08f, 0.04f, 0.5f);
+            // soft round halo around each tail light: bright in the middle, fading to nothing at the edge
+            Color tail = new Color(1f, 0.1f, 0.05f, 0.42f), tailEdge = new Color(1f, 0.1f, 0.05f, 0f);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 c = new Vector3(s * hw, ty, back);
-                for (int k = 0; k < 8; k++)
+                const int seg = 14;
+                for (int k = 0; k < seg; k++)
                 {
-                    float a0 = k * Mathf.PI / 4f, a1 = (k + 1) * Mathf.PI / 4f;
-                    mb.Tri(Matrix4x4.identity, c, c + new Vector3(Mathf.Cos(a0) * 0.55f, Mathf.Sin(a0) * 0.35f, 0), c + new Vector3(Mathf.Cos(a1) * 0.55f, Mathf.Sin(a1) * 0.35f, 0), tail, Vector3.back);
+                    float a0 = k * Mathf.PI * 2f / seg, a1 = (k + 1) * Mathf.PI * 2f / seg;
+                    mb.TriC(c, c + new Vector3(Mathf.Cos(a0) * 0.36f, Mathf.Sin(a0) * 0.2f, 0), c + new Vector3(Mathf.Cos(a1) * 0.36f, Mathf.Sin(a1) * 0.2f, 0), tail, tailEdge, tailEdge);
                 }
                 if (!headBeams) continue;
+                // headlight beam on the road, fading out with distance
                 Vector3 h = new Vector3(s * hw, 0.04f, front);
-                Color beam = new Color(1f, 0.95f, 0.8f, 0.16f);
-                mb.Tri(Matrix4x4.identity, h + new Vector3(-0.3f, 0, 0), h + new Vector3(0.3f, 0, 0), h + new Vector3(s * 1.8f, 0, 26f), beam, Vector3.up);
-                mb.Tri(Matrix4x4.identity, h + new Vector3(-0.3f, 0, 0), h + new Vector3(s * 1.8f, 0, 26f), h + new Vector3(-s * 1.5f, 0, 24f), beam, Vector3.up);
+                Color beam = new Color(1f, 0.95f, 0.8f, 0.14f), beamEnd = new Color(1f, 0.95f, 0.8f, 0f);
+                Vector3 n0 = h + new Vector3(-0.3f, 0, 0), n1 = h + new Vector3(0.3f, 0, 0), f0 = h + new Vector3(-s * 1.4f, 0, 22f), f1 = h + new Vector3(s * 1.7f, 0, 24f);
+                mb.TriC(n0, n1, f1, beam, beam, beamEnd);
+                mb.TriC(n0, f1, f0, beam, beamEnd, beamEnd);
             }
         }
 
@@ -811,7 +815,7 @@ namespace Highway
 
             // hood: the lofted top of the body in front of the windscreen
             var top = TopProfile(s);
-            mb.Mat(s.paintSmooth, s.paintMetal);
+            mb.Mat(Mathf.Min(s.paintSmooth, 0.45f), 0f); // satin from the driver's seat: a mirror hood glared like fire
             int iEnd = Mathf.RoundToInt(s.hoodEnd * Stations) + 1;
             for (int i = 0; i < iEnd; i++)
             {

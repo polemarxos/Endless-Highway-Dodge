@@ -1186,8 +1186,9 @@ namespace Highway
             }
             cam.nearClipPlane = 0.3f;
             // follow the car most of the way into a side lane: on tall, narrow phones a looser follow cut it off
-            Vector3 pos = new Vector3(px * 0.82f, 4.4f - sp01 * 0.4f, -8.0f + sp01 * 0.6f);
-            Vector3 look = new Vector3(px * 0.72f, 1.0f, 12f);
+            // follow the car fully across the six lanes, and tilt down a little so the car sits above the speedometer
+            Vector3 pos = new Vector3(px, 4.6f - sp01 * 0.4f, -8.0f + sp01 * 0.6f);
+            Vector3 look = new Vector3(px * 0.94f, -0.4f, 13f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, dt * 6f) + jitter;
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(look - cam.transform.position), dt * 8f);
             // a wide view: at least ~40 degrees across, however tall the screen
