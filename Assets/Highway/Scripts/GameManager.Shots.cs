@@ -31,7 +31,9 @@ namespace Highway
         IEnumerator Capture(string dir, string name)
         {
             yield return new WaitForEndOfFrame();
-            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+            tex.Apply();
             Directory.CreateDirectory(dir);
             File.WriteAllBytes(Path.Combine(dir, name), tex.EncodeToJPG(88));
             Destroy(tex);
