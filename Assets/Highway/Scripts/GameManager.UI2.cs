@@ -75,9 +75,9 @@ namespace Highway
             string rule = Daily.RuleNames[(int)Daily.TodayRule].ToUpper();
             if (Btn(dr, "", Pal.H("0F766E"), null, 26, true, 22)) StartRun(false, null, true);
             Icon(new Rect(dr.x + 18, dr.y + 16, 40, 40), "flag", Color.white);
-            Txt(new Rect(dr.x + 70, dr.y + 4, dr.width - 260, 36), "DAILY CHALLENGE", 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0.3f);
+            Txt(new Rect(dr.x + 70, dr.y + 4, dr.width - 260, 36), Daily.Played ? "DAILY CHALLENGE  ·  DONE" : "DAILY CHALLENGE", 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0.3f);
             Txt(new Rect(dr.x + 70, dr.y + 36, dr.width - 260, 30), rule + "  ·  " + Cars.All[Daily.Car].name.ToUpper(), 19, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleLeft, F.Semi, 0f);
-            if (Daily.Played) Pill(new Rect(dr.xMax - 196, dr.y + 16, 180, 40), new Color(0, 0, 0, 0.25f), "trophy", Gold, Daily.Best.ToString("N0") + " m", 22, Color.white);
+            if (Daily.Played) Pill(new Rect(dr.xMax - 196, dr.y + 16, 180, 40), Green, "check", Color.white, Daily.Best.ToString("N0") + " m", 22, Color.white);
             else Pill(new Rect(dr.xMax - 160, dr.y + 16, 144, 40), Gold, "coin", Color.black, "+150", 22, Color.black);
 
             // season pass strip

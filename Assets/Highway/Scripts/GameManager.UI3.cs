@@ -206,7 +206,7 @@ namespace Highway
                 }
                 Fill(new Rect(0, 0, VW, VH), new Color(0.75f, 0.55f, 0.3f, 0.12f * k));
             }
-            if (flash > 0.02f) Fill(new Rect(0, 0, VW, VH), new Color(0.9f, 0.93f, 1f, flash * 0.45f));
+            if (flash > 0.02f) Fill(new Rect(0, 0, VW, VH), new Color(0.9f, 0.93f, 1f, flash * 0.22f)); // gentle: lightning shouldn't hurt the eyes
             if (iceT > 0f)
             {
                 float a = Mathf.Clamp01(iceT);

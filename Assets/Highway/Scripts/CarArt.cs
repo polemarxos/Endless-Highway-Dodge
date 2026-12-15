@@ -777,7 +777,7 @@ namespace Highway
             float ty = TailY(body);
             if (body == Moto) hw = 0.02f;
             // soft round halo around each tail light: bright in the middle, fading to nothing at the edge
-            Color tail = new Color(1f, 0.1f, 0.05f, 0.42f), tailEdge = new Color(1f, 0.1f, 0.05f, 0f);
+            Color tail = new Color(1f, 0.1f, 0.05f, 0.3f), tailEdge = new Color(1f, 0.1f, 0.05f, 0f);
             for (int s = -1; s <= 1; s += 2)
             {
                 Vector3 c = new Vector3(s * hw, ty, back);
@@ -785,15 +785,18 @@ namespace Highway
                 for (int k = 0; k < seg; k++)
                 {
                     float a0 = k * Mathf.PI * 2f / seg, a1 = (k + 1) * Mathf.PI * 2f / seg;
-                    mb.TriC(c, c + new Vector3(Mathf.Cos(a0) * 0.36f, Mathf.Sin(a0) * 0.2f, 0), c + new Vector3(Mathf.Cos(a1) * 0.36f, Mathf.Sin(a1) * 0.2f, 0), tail, tailEdge, tailEdge);
+                    mb.TriC(c, c + new Vector3(Mathf.Cos(a0) * 0.3f, Mathf.Sin(a0) * 0.16f, 0), c + new Vector3(Mathf.Cos(a1) * 0.3f, Mathf.Sin(a1) * 0.16f, 0), tail, tailEdge, tailEdge);
                 }
                 if (!headBeams) continue;
-                // headlight beam on the road, fading out with distance
+                // headlight pool on the road: straight ahead, widening a little, faint near the car,
+                // brightest a few metres out and fading away (no crossing beams)
                 Vector3 h = new Vector3(s * hw, 0.04f, front);
-                Color beam = new Color(1f, 0.95f, 0.8f, 0.14f), beamEnd = new Color(1f, 0.95f, 0.8f, 0f);
-                Vector3 n0 = h + new Vector3(-0.3f, 0, 0), n1 = h + new Vector3(0.3f, 0, 0), f0 = h + new Vector3(-s * 1.4f, 0, 22f), f1 = h + new Vector3(s * 1.7f, 0, 24f);
-                mb.TriC(n0, n1, f1, beam, beam, beamEnd);
-                mb.TriC(n0, f1, f0, beam, beamEnd, beamEnd);
+                Color c0 = new Color(1f, 0.96f, 0.85f, 0.02f), c1 = new Color(1f, 0.96f, 0.85f, 0.075f), c2 = new Color(1f, 0.96f, 0.85f, 0f);
+                Vector3 a0v = h + new Vector3(-0.3f, 0, 0.2f), a1v = h + new Vector3(0.3f, 0, 0.2f);
+                Vector3 b0 = h + new Vector3(-0.75f + s * 0.25f, 0, 6f), b1 = h + new Vector3(0.75f + s * 0.25f, 0, 6f);
+                Vector3 e0 = h + new Vector3(-1.3f + s * 0.6f, 0, 20f), e1 = h + new Vector3(1.3f + s * 0.6f, 0, 20f);
+                mb.TriC(a0v, a1v, b1, c0, c0, c1); mb.TriC(a0v, b1, b0, c0, c1, c1);
+                mb.TriC(b0, b1, e1, c1, c1, c2); mb.TriC(b0, e1, e0, c1, c2, c2);
             }
         }
 

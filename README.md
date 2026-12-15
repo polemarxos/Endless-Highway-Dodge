@@ -4,7 +4,7 @@
 
 A small Android endless driving game in Unity 6. You drive down a 3-lane highway, swipe to change lanes around the traffic, and pick up fuel cans before the tank runs out. The speed keeps going up.
 
-## Game (0.6.6)
+## Game (0.6.7)
 - **Swipe left/right** to change lanes. Traffic comes in rows, and there is always a lane you can reach.
 - **Fuel**: the tank drains as you drive (faster at high speed). Red fuel cans refill it. Run dry and you coast to a stop.
 - **Coins** in lines on the road, **near-miss bonus** for passing a car at the last moment, with combos.

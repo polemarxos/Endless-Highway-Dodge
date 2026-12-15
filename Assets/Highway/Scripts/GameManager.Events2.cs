@@ -359,10 +359,10 @@ namespace Highway
             if (weather == Wx.Storm)
             {
                 lightningT -= dt;
-                if (lightningT <= 0f)
+                if (lightningT <= 0f && tunnelK < 0.1f) // no lightning inside tunnels
                 {
-                    flash = 1f;
-                    lightningT = Random.Range(3f, 8f);
+                    flash = 0.55f;
+                    lightningT = Random.Range(6f, 12f);
                     thunderT = Random.Range(0.3f, 1.6f);
                 }
             }
