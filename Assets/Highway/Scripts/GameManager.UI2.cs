@@ -73,12 +73,27 @@ namespace Highway
             // daily challenge
             var dr = new Rect(card.x + 18, card.y + 180, card.width - 36, 72);
             string rule = Daily.RuleNames[(int)Daily.TodayRule].ToUpper();
-            if (Btn(dr, "", Pal.H("0F766E"), null, 26, true, 22)) StartRun(false, null, true);
-            Icon(new Rect(dr.x + 18, dr.y + 16, 40, 40), "flag", Color.white);
-            Txt(new Rect(dr.x + 70, dr.y + 4, dr.width - 260, 36), Daily.Played ? "DAILY CHALLENGE  ·  DONE" : "DAILY CHALLENGE", 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0.3f);
-            Txt(new Rect(dr.x + 70, dr.y + 36, dr.width - 260, 30), rule + "  ·  " + Cars.All[Daily.Car].name.ToUpper(), 19, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleLeft, F.Semi, 0f);
-            if (Daily.Played) Pill(new Rect(dr.xMax - 196, dr.y + 16, 180, 40), Green, "check", Color.white, Daily.Best.ToString("N0") + " m", 22, Color.white);
-            else Pill(new Rect(dr.xMax - 160, dr.y + 16, 144, 40), Gold, "coin", Color.black, "+150", 22, Color.black);
+            bool done = Daily.Played;
+            // played today: a grey "completed" card with a tick and the time until tomorrow's challenge
+            // (tap it to try to beat today's best)
+            if (Btn(dr, "", done ? Pal.H("374151") : Pal.H("0F766E"), null, 26, true, 22)) StartRun(false, null, true);
+            if (done)
+            {
+                var tick = new Rect(dr.x + 14, dr.y + 12, 48, 48);
+                RR(tick, Green, 24);
+                Icon(new Rect(tick.x + 8, tick.y + 8, 32, 32), "check", Color.white);
+                var left = System.DateTime.UtcNow.Date.AddDays(1) - System.DateTime.UtcNow;
+                Txt(new Rect(dr.x + 74, dr.y + 4, dr.width - 290, 36), "DAILY COMPLETED", 26, Pal.H("86EFAC"), TextAnchor.MiddleLeft, F.Bold, 0.3f);
+                Txt(new Rect(dr.x + 74, dr.y + 36, dr.width - 290, 30), "New challenge in " + (int)left.TotalHours + "h " + left.Minutes + "m", 19, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleLeft, F.Semi, 0f);
+                Pill(new Rect(dr.xMax - 210, dr.y + 16, 194, 40), new Color(0, 0, 0, 0.3f), "trophy", Gold, Daily.Best.ToString("N0") + " m", 22, Color.white);
+            }
+            else
+            {
+                Icon(new Rect(dr.x + 18, dr.y + 16, 40, 40), "flag", Color.white);
+                Txt(new Rect(dr.x + 70, dr.y + 4, dr.width - 260, 36), "DAILY CHALLENGE", 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0.3f);
+                Txt(new Rect(dr.x + 70, dr.y + 36, dr.width - 260, 30), rule + "  ·  " + Cars.All[Daily.Car].name.ToUpper(), 19, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleLeft, F.Semi, 0f);
+                Pill(new Rect(dr.xMax - 160, dr.y + 16, 144, 40), Gold, "coin", Color.black, "+150", 22, Color.black);
+            }
 
             // season pass strip
             var sr = new Rect(card.x + 18, card.y + 264, card.width - 36, 54);
