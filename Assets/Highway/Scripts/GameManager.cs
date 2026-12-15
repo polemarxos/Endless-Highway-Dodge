@@ -1054,18 +1054,7 @@ namespace Highway
                     if (p.kind == PFuel) nextFuel = Mathf.Min(nextFuel, dist + 60f); // missed it: another one comes soon
                     RemovePick(i); continue;
                 }
-                // a car drove over it
-                bool eaten = false;
-                foreach (var c in cars)
-                {
-                    if (c.flying) continue;
-                    if (Mathf.Abs(c.t.position.x - pos.x) < 1.2f && Mathf.Abs(c.t.position.z - pos.z) < c.half.x + 0.8f) { eaten = true; break; }
-                }
-                if (eaten)
-                {
-                    if (p.kind == PFuel) nextFuel = Mathf.Min(nextFuel, dist + 40f);
-                    RemovePick(i); continue;
-                }
+                // traffic never takes pickups: they stay until you collect them or pass them
                 if (crashed) continue;
                 if (Mathf.Abs(pos.x - px) < 1.5f && Mathf.Abs(pos.z) < pHalf.x + 0.6f)
                 {

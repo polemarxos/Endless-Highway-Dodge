@@ -203,7 +203,7 @@ namespace Highway
             sun.color = Color.Lerp(sunCol, Pal.H("8EA6FF"), Mathf.Clamp01(0.4f - dl) * 2.5f);
             if (cur.warm > 0f) sunCol = Color.Lerp(sunCol, Pal.H("FFD49A"), cur.warm * 0.6f);
             sun.color = Color.Lerp(sun.color, sunCol, 0.5f);
-            sun.intensity = Mathf.Lerp(0.12f, 1.25f, Mathf.Clamp01(dl * 1.3f)) * Mathf.Lerp(1f, 0.45f, rain) * (1f - tunnel * 0.85f);
+            sun.intensity = Mathf.Lerp(0.12f, 1.25f, Mathf.Clamp01(dl * 1.3f)) * Mathf.Lerp(1f, 0.45f, rain) * (1f - tunnel * 0.6f);
             sun.shadowStrength = Mathf.Lerp(0.75f, 0.2f, rain) * Mathf.Clamp01(dl * 2f);
 
             if (sky != null)
@@ -230,7 +230,7 @@ namespace Highway
             RenderSettings.fogStartDistance = Mathf.Lerp(Mathf.Lerp(80f, 25f, rain), 4f, heavy);
             RenderSettings.fogEndDistance = Mathf.Lerp(Mathf.Lerp(190f, 110f, rain), 62f, heavy);
             sun.intensity += flash * 2.5f;
-            float amb = 1f - tunnel * 0.7f;
+            float amb = 1f - tunnel * 0.45f; // tunnels are dim, not black
             RenderSettings.ambientSkyColor = Color.Lerp(top, hor, 0.4f) * Mathf.Lerp(0.55f, 1.05f, dl) * amb;
             RenderSettings.ambientEquatorColor = hor * Mathf.Lerp(0.45f, 0.85f, dl) * amb;
             RenderSettings.ambientGroundColor = Color.Lerp(Pal.H("3C4A35"), cur.hills, 0.4f) * Mathf.Lerp(0.3f, 0.75f, dl) * amb;

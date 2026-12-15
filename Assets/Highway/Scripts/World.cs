@@ -525,7 +525,11 @@ namespace Highway
                     Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 6f), (H + 4.5f) * 0.5f, pz)), new Vector3(10f, H + 4.5f, 1.2f), Pal.H("7A7B78"));
                 mb.Mat(0.08f);
                 float hz = kind == Kind.TunnelIn ? 20f : -20f;
-                Kit.Ico(mb, Matrix4x4.TRS(new Vector3(0, H + 2f, pz + hz), Quaternion.identity, new Vector3(48f, 13f, 20f)), 1, Pal.H("5E6B50"), 0.15f, 0.12f, 7);
+                // the hill: a cap over the roof plus a hill on each side, all clear of the roadway
+                // (one big blob used to reach down through the road and fill the first 40 m of the tunnel)
+                Kit.Ico(mb, Matrix4x4.TRS(new Vector3(0, H + 6.8f, pz + hz), Quaternion.identity, new Vector3(x0 + 10f, 4.6f, 17f)), 1, Pal.H("5E6B50"), 0.15f, 0.12f, 7);
+                for (int sd = -1; sd <= 1; sd += 2)
+                    Kit.Ico(mb, Matrix4x4.TRS(new Vector3(sd * (x0 + 30f), 3f, pz + hz), Quaternion.identity, new Vector3(24f, 12f, 19f)), 1, Pal.H("5E6B50"), 0.15f, 0.12f, 8 + sd);
                 // a stripe of chevrons over the entrance
                 mb.Mat(0.6f);
                 for (int k = -3; k <= 3; k++)
