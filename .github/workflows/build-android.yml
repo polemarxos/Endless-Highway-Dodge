@@ -176,9 +176,9 @@ jobs:
             [ -f "$f" ] || continue
             name=$(basename "$f")
             SHA=$(gh api "repos/${{ github.repository }}/contents/hub/shots/$name?ref=main" --jq .sha 2>/dev/null || true)
-            ARGS=(-f message="Store screenshot $name (build ${{ github.run_number }}) [skip ci]" -f content="$(base64 -w0 "$f")" -f branch=main)
-            if [ -n "$SHA" ]; then ARGS+=(-f sha="$SHA"); fi
-            gh api -X PUT "repos/${{ github.repository }}/contents/hub/shots/$name" "${ARGS[@]}" --jq .commit.sha
+            # the image is too big for a command-line argument, so the request body goes through a file
+            F="$f" NAME="$name" SHA="$SHA" RUN="${{ github.run_number }}" python3 -c "import base64,json,os;b={'message':'Store screenshot %s (build %s) [skip ci]'%(os.environ['NAME'],os.environ['RUN']),'content':base64.b64encode(open(os.environ['F'],'rb').read()).decode(),'branch':'main'};os.environ['SHA'] and b.update(sha=os.environ['SHA']);json.dump(b,open('body.json','w'))"
+            gh api -X PUT "repos/${{ github.repository }}/contents/hub/shots/$name" --input body.json --jq .commit.sha
             n=$((n+1))
           done
           echo "Published $n screenshots"

@@ -65,7 +65,7 @@ namespace Highway
                 }
                 return near;
             }
-            if (Danger(targetLane) > 45f) return;
+            if (Danger(targetLane) > 60f) return;
             int best = targetLane; float bd = Danger(targetLane);
             for (int d = -1; d <= 1; d += 2)
             {
@@ -75,6 +75,27 @@ namespace Highway
                 if (v > bd + 4f) { best = l; bd = v; }
             }
             if (best != targetLane) Steer(best > targetLane ? 1 : -1);
+        }
+
+        /// <summary>Waits (up to 15 s) for a tidy moment: the car settled in its lane, nothing beside it, nothing flying.</summary>
+        IEnumerator CleanFrame()
+        {
+            for (int f = 0; f < 300; f++)
+            {
+                bool ok = Mathf.Abs(px - World.Lane * (targetLane - 1)) < 0.06f && !crashed;
+                bool ahead = false;
+                foreach (var c in cars)
+                {
+                    if (c.decor) continue;
+                    var p = c.t.position;
+                    if (c.flying && p.z < 60f) ok = false;
+                    if (Mathf.Abs(p.x - px) < 3.4f && p.z > -10f && p.z < 16f) ok = false;
+                    if (p.z > 20f && p.z < 90f) ahead = true;
+                }
+                if (ok && ahead) yield break;
+                dailyDay = 0; fuel = tank; Autopilot();
+                yield return null;
+            }
         }
 
         IEnumerator ShotsRun(string dir)
@@ -93,9 +114,11 @@ namespace Highway
 
             StartRun();
             yield return Frames(360, true);
+            yield return CleanFrame();
             yield return Capture(dir, "2.jpg");                 // driving
             Save.CamMode = 1;
             yield return Frames(60, true);
+            yield return CleanFrame();
             yield return Capture(dir, "4.jpg");                 // driver's view
             Save.CamMode = 0;
 
@@ -104,7 +127,7 @@ namespace Highway
             RefreshPlayerCar(Save.Car);
             yield return Frames(60);
             yield return Capture(dir, "3.jpg");                 // garage showroom
-            screen = Screen2.Map;
+            screen = Screen2.Map; mapCentre = true;
             yield return Frames(30);
             yield return Capture(dir, "5.jpg");                 // road trip map
 

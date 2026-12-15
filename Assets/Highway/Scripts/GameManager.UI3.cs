@@ -7,6 +7,7 @@ namespace Highway
     public partial class GameManager
     {
         int ranksTab;
+        bool mapCentre = true;
         bool friendsOnly;
 
         // ---------- leaderboards ----------
@@ -96,6 +97,10 @@ namespace Highway
             var inner = new Rect(area.x + 6, area.y + 6, area.width - 12, area.height - 12);
             int n = RoadTrip.Stops.Length;
             float step = 210f, H = n * step + 40f;
+            float pos = 0f;
+            for (int i = 0; i < n - 1; i++)
+                if (km >= RoadTrip.Stops[i].km) pos = i + Mathf.Clamp01((km - RoadTrip.Stops[i].km) / (RoadTrip.Stops[i + 1].km - RoadTrip.Stops[i].km));
+            if (mapCentre) { scrolls["map"] = H - 70f - pos * step - inner.height * 0.62f; mapCentre = false; } // open at "you are here"
             float oy = BeginScroll("map", inner, H);
             // the route winds bottom (home) to top (end of the road)
             Vector2 P(int i) => new Vector2(inner.width * 0.5f + Mathf.Sin(i * 1.3f) * inner.width * 0.22f, oy + H - 70f - i * step);
@@ -134,9 +139,6 @@ namespace Highway
                 Txt(new Rect(lab.x, lab.y + 58, lab.width, 30), st.blurb, 18, Muted, al, F.Semi, 0f);
             }
             // you are here
-            float pos = 0f;
-            for (int i = 0; i < n - 1; i++)
-                if (km >= RoadTrip.Stops[i].km) pos = i + Mathf.Clamp01((km - RoadTrip.Stops[i].km) / (RoadTrip.Stops[i + 1].km - RoadTrip.Stops[i].km));
             int pi = Mathf.Min(Mathf.FloorToInt(pos), n - 2);
             float pt = pos - pi;
             Vector2 me = Vector2.Lerp(P(pi), P(pi + 1), pt) + new Vector2(Mathf.Sin(pt * Mathf.PI) * 30f * (pi % 2 == 0 ? 1 : -1), 0);

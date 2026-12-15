@@ -103,7 +103,7 @@ namespace Highway
                         case 1: screen = Screen2.Missions; break;
                         case 2: screen = Screen2.Ghosts; EnsureNet(); break;
                         case 3: screen = Screen2.Ranks; EnsureNet(); break;
-                        case 4: screen = Screen2.Map; break;
+                        case 4: screen = Screen2.Map; mapCentre = true; break;
                         case 5: screen = Screen2.Awards; break;
                     }
                 }
