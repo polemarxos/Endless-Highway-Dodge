@@ -1,0 +1,113 @@
+using System.Collections;
+using System.IO;
+using UnityEngine;
+
+namespace Highway
+{
+    /// <summary>
+    /// Store screenshots, taken automatically by the build server: the desktop build is started with
+    /// "-shots &lt;folder&gt;", drives itself for a while and saves the title, a run, the garage, the
+    /// driver's view and the road trip map as JPGs, then quits. Nothing is posted online in this mode.
+    /// </summary>
+    public partial class GameManager
+    {
+        bool shots;
+
+        static string ShotsDir()
+        {
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-shots") return a[i + 1];
+            return null;
+        }
+
+        void Start()
+        {
+            string dir = ShotsDir();
+            if (dir == null) return;
+            shots = true;
+            StartCoroutine(ShotsRun(dir));
+        }
+
+        IEnumerator Capture(string dir, string name)
+        {
+            yield return new WaitForEndOfFrame();
+            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            Directory.CreateDirectory(dir);
+            File.WriteAllBytes(Path.Combine(dir, name), tex.EncodeToJPG(88));
+            Destroy(tex);
+            Debug.Log("[Highway] Screenshot " + name + " " + Screen.width + "x" + Screen.height);
+        }
+
+        IEnumerator Frames(int n, bool drive = false)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                dailyDay = 0;
+                if (drive && screen == Screen2.Run) { fuel = tank; Autopilot(); }
+                yield return null;
+            }
+        }
+
+        /// <summary>Keeps to a lane with no car close ahead.</summary>
+        void Autopilot()
+        {
+            float Danger(int lane)
+            {
+                float x = World.Lane * (lane - 1), near = 999f;
+                foreach (var c in cars)
+                {
+                    if (c.decor || c.flying) continue;
+                    var p = c.t.position;
+                    if (Mathf.Abs(p.x - x) > 2.4f || p.z < -7f) continue;
+                    near = Mathf.Min(near, p.z);
+                }
+                return near;
+            }
+            if (Danger(targetLane) > 45f) return;
+            int best = targetLane; float bd = Danger(targetLane);
+            for (int d = -1; d <= 1; d += 2)
+            {
+                int l = targetLane + d;
+                if (l < 0 || l > 2) continue;
+                float v = Danger(l);
+                if (v > bd + 4f) { best = l; bd = v; }
+            }
+            if (best != targetLane) Steer(best > targetLane ? 1 : -1);
+        }
+
+        IEnumerator ShotsRun(string dir)
+        {
+            Time.captureFramerate = 20; // fixed steps, however slow the software renderer is
+            // a showroom profile: the Viper with racing stripes
+            Save.Own(3); Save.Car = 3;
+            Looks.Set(3, "livery", 1);
+            Save.Coins = Mathf.Max(Save.Coins, 4250);
+            Save.Tutorial = true;
+            Save.CamMode = 0;
+            RefreshPlayerCar(Save.Car);
+
+            yield return Frames(100);
+            yield return Capture(dir, "1.jpg");                 // title
+
+            StartRun();
+            yield return Frames(360, true);
+            yield return Capture(dir, "2.jpg");                 // driving
+            Save.CamMode = 1;
+            yield return Frames(60, true);
+            yield return Capture(dir, "4.jpg");                 // driver's view
+            Save.CamMode = 0;
+
+            GoTitle();
+            screen = Screen2.Garage; garageTab = 1; previewCar = Save.Car;
+            RefreshPlayerCar(Save.Car);
+            yield return Frames(60);
+            yield return Capture(dir, "3.jpg");                 // garage showroom
+            screen = Screen2.Map;
+            yield return Frames(30);
+            yield return Capture(dir, "5.jpg");                 // road trip map
+
+            Debug.Log("[Highway] Screenshots done");
+            Application.Quit();
+        }
+    }
+}

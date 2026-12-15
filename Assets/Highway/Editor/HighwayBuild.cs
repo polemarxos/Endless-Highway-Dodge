@@ -155,6 +155,31 @@ namespace Highway.EditorTools
             if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
+        /// <summary>Desktop Linux build, used only by the build server to take the store screenshots.</summary>
+        public static void BuildLinux()
+        {
+            Configure();
+            string path = Arg("-customBuildPath") ?? "Builds/Linux/HighwayDodge.x86_64";
+            if (!path.EndsWith(".x86_64")) path = Path.Combine(path, "HighwayDodge.x86_64");
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1080;
+            PlayerSettings.defaultScreenHeight = 2340;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.usePlayerLog = true;
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.StandaloneLinux64,
+                options = BuildOptions.None,
+            });
+            Debug.Log("[Highway] Linux build " + report.summary.result + " -> " + path);
+            if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
         static string Arg(string name)
         {
             var a = Environment.GetCommandLineArgs();

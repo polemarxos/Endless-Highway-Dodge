@@ -100,3 +100,86 @@ jobs:
           ARGS=(-f message="Games Hub feed $VER (build $CODE) [skip ci]" -f content="$(base64 -w0 feed.json)" -f branch=main)
           if [ -n "$SHA" ]; then ARGS+=(-f sha="$SHA"); fi
           gh api -X PUT "repos/${{ github.repository }}/contents/hub/feed.json" "${ARGS[@]}" --jq .commit.sha
+
+  # Store screenshots for Agora: a desktop build of the game runs on a virtual phone-sized
+  # screen, drives itself and saves a few screens to hub/shots/. A failure here never blocks a release.
+  screenshots:
+    name: Take store screenshots
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    continue-on-error: true
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Linux-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Linux-
+
+      - name: Build desktop copy
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneLinux64
+          buildName: HighwayDodge
+          buildMethod: Highway.EditorTools.HighwayBuild.BuildLinux
+          versioning: None
+
+      - name: Run the game and take screenshots
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1-mesa-dri libglu1-mesa
+          sudo chown -R "$USER" build || true
+          BIN=$(find build -name 'HighwayDodge.x86_64' | head -1)
+          echo "Binary: $BIN"
+          chmod +x "$BIN"
+          mkdir -p shots
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 2400 xvfb-run -a -s "-screen 0 1080x2340x24" "$BIN" \
+            -screen-fullscreen 0 -screen-width 1080 -screen-height 2340 -force-glcore \
+            -shots "$PWD/shots" -logFile "$PWD/shots.log" || echo "player exited with $?"
+          grep "\[Highway\]" shots.log || tail -80 shots.log
+          ls -la shots
+
+      - name: Keep screenshots and log
+        uses: actions/upload-artifact@v4
+        with:
+          name: HighwayDodge-shots-${{ github.run_number }}
+          path: |
+            shots
+            shots.log
+
+      - name: Publish screenshots to hub/shots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          n=0
+          for f in shots/*.jpg; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f")
+            SHA=$(gh api "repos/${{ github.repository }}/contents/hub/shots/$name?ref=main" --jq .sha 2>/dev/null || true)
+            ARGS=(-f message="Store screenshot $name (build ${{ github.run_number }}) [skip ci]" -f content="$(base64 -w0 "$f")" -f branch=main)
+            if [ -n "$SHA" ]; then ARGS+=(-f sha="$SHA"); fi
+            gh api -X PUT "repos/${{ github.repository }}/contents/hub/shots/$name" "${ARGS[@]}" --jq .commit.sha
+            n=$((n+1))
+          done
+          echo "Published $n screenshots"
+          [ "$n" -gt 0 ]

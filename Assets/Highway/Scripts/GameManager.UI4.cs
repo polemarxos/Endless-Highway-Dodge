@@ -24,6 +24,7 @@ namespace Highway
 
         void CloudUpdate()
         {
+            if (shots) return;
             if (restoreState == 1)
             {
                 EnsureNet();

@@ -95,6 +95,7 @@ namespace Highway
 
         public void EnsureNet()
         {
+            if (shots) return; // store screenshots: stay offline
             if (mq != null && (mq.state == Mqtt.St.Connected || mq.state == Mqtt.St.Connecting)) return;
             mq?.Close();
             mq = new Mqtt();

@@ -4,7 +4,7 @@
 
 A small Android endless driving game in Unity 6. You drive down a 3-lane highway, swipe to change lanes around the traffic, and pick up fuel cans before the tank runs out. The speed keeps going up.
 
-## Game (0.5.0)
+## Game (0.5.1)
 - **Swipe left/right** to change lanes. Traffic comes in rows, and there is always a lane you can reach.
 - **Fuel**: the tank drains as you drive (faster at high speed). Red fuel cans refill it. Run dry and you coast to a stop.
 - **Coins** in lines on the road, **near-miss bonus** for passing a car at the last moment, with combos.
@@ -81,3 +81,7 @@ Assets/Highway/Resources/   PBR, Sky, Far (hills), Post and Glow shaders; Fonts/
 Assets/Highway/Editor/HighwayBuild.cs   project setup + CI build entry point
 tools/make_icon.py          regenerates the app icon
 ```
+
+
+## Store screenshots
+Each build on main also runs a second job: a desktop Linux build (`HighwayBuild.BuildLinux`) is started under Xvfb at 1080x2340 with `-shots <dir>` (`GameManager.Shots.cs`). It drives itself (autopilot, no crashes, offline), saves `1.jpg` title, `2.jpg` driving, `3.jpg` garage, `4.jpg` driver's view, `5.jpg` road trip map, and the job commits them to `hub/shots/`. Agora uses 1–3 (`Images/HighwayDodge/`).

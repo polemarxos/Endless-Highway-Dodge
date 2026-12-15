@@ -887,6 +887,7 @@ namespace Highway
 
         void Hit(Car c)
         {
+            if (shots) { Smash(c, false); return; }
             if (nitroT > 0f || graceT > 0f)
             {
                 if (graceT > 0f && nitroT <= 0f) return;
