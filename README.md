@@ -54,7 +54,7 @@ Assets/Highway/Scripts/
   GameManager.UI2.cs title, garage (cars, looks), ghost race, awards, HUD extras
   GameManager.Traffic.cs  smart traffic, roadworks, emergency vehicles, horn, damage
   GameManager.Ghost.cs    ghost recording, racing and the Agora server
-  GameManager.Events2.cs  event scheduler: speed cameras + police chase, forks, pit stops, two-way, weather
+  GameManager.Events2.cs  event scheduler: speed cameras + police chase, forks, pit stops, weather
   GameManager.Online.cs   leaderboards, daily challenge, end-of-run progression
   GameManager.Crash.cs    debris and sparks
   GameManager.UI3.cs      ranks, road trip map, event HUD
