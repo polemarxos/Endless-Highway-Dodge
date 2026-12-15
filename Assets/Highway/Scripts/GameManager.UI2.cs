@@ -61,29 +61,57 @@ namespace Highway
             RR(new Rect(VW * 0.5f - 80 * slide, ly + 136, 160 * slide, 6), Primary, 3);
             Pill(new Rect(VW * 0.5f - 52, ly + 152, 104, 36), new Color(1f, 0.42f, 0.17f, 0.3f), null, Color.white, "BETA", 20, Pal.H("FFB088"));
 
-            float bh = 420;
-            var card = new Rect(24, VH - BotInset - bh - 20, VW - 48, bh);
-            Panel(card, 32);
+            float bh = 470;
+            var card = new Rect(20, VH - BotInset - bh - 16, VW - 40, bh);
+            Panel(card, 30);
             var def = Cars.All[Save.Car];
-            Icon(new Rect(card.x + 28, card.y + 20, 40, 40), "car", Save.PaintColor(Save.Car));
-            Txt(new Rect(card.x + 80, card.y + 14, 260, 52), def.name.ToUpper(), 32, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Txt(new Rect(card.x + 250, card.y + 14, card.width - 274, 52), def.perkText, 20, Muted, TextAnchor.MiddleRight, F.Semi, 0f);
-            if (Btn(new Rect(card.x + 20, card.y + 76, card.width - 40, 108), "DRIVE", Primary, "play", 50)) StartRun();
-            float bw = (card.width - 40 - 14) * 0.5f;
-            if (Btn(new Rect(card.x + 20, card.y + 202, bw, 86), "GARAGE", Blue, "car", 30)) { screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; }
-            var mr = new Rect(card.x + 20 + bw + 14, card.y + 202, bw, 86);
-            if (Btn(mr, "MISSIONS", Purple, "flag", 30)) screen = Screen2.Missions;
-            int cl = Missions.Claimable;
-            if (cl > 0)
+            Icon(new Rect(card.x + 26, card.y + 18, 38, 38), "car", Save.PaintColor(Save.Car));
+            Txt(new Rect(card.x + 74, card.y + 10, 240, 50), def.name.ToUpper(), 30, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+            Pill(new Rect(card.x + 250, card.y + 16, 110, 38), new Color(1, 1, 1, 0.08f), null, Color.white, "LV " + Mastery.Level(Save.Car), 20, Gold);
+            Txt(new Rect(card.x + 370, card.y + 10, card.width - 394, 50), def.perkText, 18, Muted, TextAnchor.MiddleRight, F.Semi, 0f);
+            if (Btn(new Rect(card.x + 18, card.y + 66, card.width - 36, 100), "DRIVE", Primary, "play", 48)) StartRun();
+
+            // daily challenge
+            var dr = new Rect(card.x + 18, card.y + 180, card.width - 36, 72);
+            string rule = Daily.RuleNames[(int)Daily.TodayRule].ToUpper();
+            if (Btn(dr, "", Pal.H("0F766E"), null, 26, true, 22)) StartRun(false, null, true);
+            Icon(new Rect(dr.x + 18, dr.y + 16, 40, 40), "flag", Color.white);
+            Txt(new Rect(dr.x + 70, dr.y + 4, dr.width - 260, 36), "DAILY CHALLENGE", 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0.3f);
+            Txt(new Rect(dr.x + 70, dr.y + 36, dr.width - 260, 30), rule + "  ·  " + Cars.All[Daily.Car].name.ToUpper(), 19, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleLeft, F.Semi, 0f);
+            if (Daily.Played) Pill(new Rect(dr.xMax - 196, dr.y + 16, 180, 40), new Color(0, 0, 0, 0.25f), "trophy", Gold, Daily.Best.ToString("N0") + " m", 22, Color.white);
+            else Pill(new Rect(dr.xMax - 160, dr.y + 16, 144, 40), Gold, "coin", Color.black, "+150", 22, Color.black);
+
+            // tiles
+            string[] names = { "GARAGE", "MISSIONS", "GHOSTS", "RANKS", "MAP", "AWARDS" };
+            string[] icons = { "car", "flag", "eye", "trophy", "road", "star" };
+            Color[] cols = { Blue, Purple, Pal.H("0EA5A4"), Pal.H("D97706"), Pal.H("16A34A"), Pal.H("B45309") };
+            float tw = (card.width - 36 - 2 * 12) / 3f, th = 92;
+            for (int i = 0; i < 6; i++)
             {
-                float pulse = 1f + Mathf.Sin(Time.time * 6f) * 0.06f;
-                var b = new Rect(mr.xMax - 34 * pulse, mr.y - 16 * pulse, 50 * pulse, 50 * pulse);
-                RR(b, Red, b.width * 0.5f);
-                RRLine(b, Color.white, b.width * 0.5f, 3f);
-                Txt(b, cl.ToString(), 30, Color.white, TextAnchor.MiddleCenter, F.Bold, 0f);
+                var r = new Rect(card.x + 18 + (i % 3) * (tw + 12), card.y + 266 + (i / 3) * (th + 12), tw, th);
+                if (Btn(r, "", cols[i], null, 20, true, 20))
+                {
+                    switch (i)
+                    {
+                        case 0: screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; break;
+                        case 1: screen = Screen2.Missions; break;
+                        case 2: screen = Screen2.Ghosts; EnsureNet(); break;
+                        case 3: screen = Screen2.Ranks; EnsureNet(); break;
+                        case 4: screen = Screen2.Map; break;
+                        case 5: screen = Screen2.Awards; break;
+                    }
+                }
+                Icon(new Rect(r.center.x - 18, r.y + 12, 36, 36), icons[i], Color.white);
+                Txt(new Rect(r.x, r.y + 50, r.width, 34), i == 5 ? "AWARDS " + Achievements.Count + "/" + Achievements.All.Length : names[i], 20, Color.white, TextAnchor.MiddleCenter, F.Bold, 0.3f);
+                if (i == 1 && Missions.Claimable > 0)
+                {
+                    float pulse = 1f + Mathf.Sin(Time.time * 6f) * 0.06f;
+                    var bdg = new Rect(r.xMax - 30 * pulse, r.y - 12 * pulse, 42 * pulse, 42 * pulse);
+                    RR(bdg, Red, bdg.width * 0.5f);
+                    RRLine(bdg, Color.white, bdg.width * 0.5f, 3f);
+                    Txt(bdg, Missions.Claimable.ToString(), 24, Color.white, TextAnchor.MiddleCenter, F.Bold, 0f);
+                }
             }
-            if (Btn(new Rect(card.x + 20, card.y + 306, bw, 86), "GHOST RACE", Pal.H("0EA5A4"), "eye", 28)) { screen = Screen2.Ghosts; EnsureNet(); }
-            if (Btn(new Rect(card.x + 20 + bw + 14, card.y + 306, bw, 86), "AWARDS  " + Achievements.Count + "/" + Achievements.All.Length, Pal.H("B45309"), "trophy", 28)) screen = Screen2.Awards;
 
             if (dailyDay > 0) DailyPopup();
         }
@@ -135,7 +163,10 @@ namespace Highway
                 var ic = new Rect(r.x + 12, r.y + 14, 64, 64);
                 RR(ic, new Color(0, 0, 0, 0.3f), 16);
                 Icon(new Rect(ic.x + 8, ic.y + 8, 48, 48), Save.Owned(i) ? "car" : "lock", Save.Owned(i) ? Save.PaintColor(i) : Muted);
-                Txt(new Rect(r.x + 92, r.y + 8, 300, 40), def.name.ToUpper(), 32, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+                Txt(new Rect(r.x + 92, r.y + 8, 220, 40), def.name.ToUpper(), 32, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+                int lv = Mastery.Level(i);
+                Txt(new Rect(r.x + 300, r.y + 8, 80, 40), "LV " + lv, 22, Gold, TextAnchor.MiddleLeft, F.Bold, 0f);
+                Bar(new Rect(r.x + 372, r.y + 22, r.width - 600, 12), Mastery.Progress(i), Gold, new Color(1, 1, 1, 0.1f));
                 Txt(new Rect(r.x + 92, r.y + 44, r.width - 310, 50), def.perkText, 21, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
                 // stat bars
                 var st = def.Stats;
@@ -171,7 +202,7 @@ namespace Highway
         {
             int car = Save.Car;
             var area = new Rect(p.x + 8, p.y + 8, p.width - 16, p.height - 16);
-            const float H = 1580f;
+            const float H = 1760f;
             float oy = BeginScroll("looks", area, H);
             float w = area.width - 24, x = 12, y = oy + 10;
 
@@ -179,28 +210,34 @@ namespace Highway
             Section(ref y, x, w, "paint", "PAINT");
             int cols = 7;
             float cs = (w - (cols - 1) * 10) / cols;
-            int total = Cars.Paints.Length + 1;
+            int total = Cars.Paints.Length + 2;
             for (int i = 0; i < total; i++)
             {
-                int paint = i - 1;
+                int paint = i == 0 ? -1 : i == 1 ? -2 : i - 2; // factory, signature, then paints
                 var r = new Rect(x + (i % cols) * (cs + 10), y + (i / cols) * (cs + 10), cs, cs);
-                Color col = paint < 0 ? Cars.All[car].defaultPaint : Cars.Paints[paint];
-                bool sel = Save.Paint(car) == paint, owned = paint < 0 || Save.PaintOwned(paint);
+                Color col = paint == -1 ? Cars.All[car].defaultPaint : paint == -2 ? Cars.Signature[car] : Cars.Paints[paint];
+                bool sel = Save.Paint(car) == paint;
+                bool owned = paint == -1 || (paint == -2 ? Mastery.SignatureUnlocked(car) : Save.PaintOwned(paint));
                 RR(r, col, cs * 0.5f);
                 GUI.DrawTexture(r, tGrad, ScaleMode.StretchToFill, true, 0, Color.white, 0, cs * 0.5f);
                 RRLine(r, sel ? Color.white : new Color(1, 1, 1, 0.15f), cs * 0.5f, sel ? 5f : 2f);
                 Color tc = col.grayscale > 0.6f ? new Color(0, 0, 0, 0.85f) : Color.white;
                 if (sel) Icon(new Rect(r.center.x - 16, r.center.y - 16, 32, 32), "check", tc);
                 else if (!owned) Icon(new Rect(r.center.x - 13, r.center.y - 13, 26, 26), "lock", tc);
+                if (paint == -2 && !sel) Icon(new Rect(r.x + 4, r.y + 4, 22, 22), "star", Gold);
+                if (paint >= 0 && Cars.IsMapPaint(paint) && !owned) Icon(new Rect(r.x + 4, r.y + 4, 22, 22), "road", Gold);
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !dragged)
                 {
                     if (owned) { Save.SetPaint(car, paint); RefreshPlayerCar(car); Sfx.I.Play("click"); }
+                    else if (paint == -2) Toast("Signature paint: reach mastery level 5 with this car");
+                    else if (Cars.IsMapPaint(paint)) Toast("Earned on the road trip map");
                     else if (Buy(Cars.PaintPrice)) { Save.OwnPaint(paint); Save.SetPaint(car, paint); RefreshPlayerCar(car); }
                 }
             }
-            y += 2 * (cs + 10) + 6;
-            Txt(new Rect(x, y, w, 30), "Paints cost " + Cars.PaintPrice + " and work on every car", 20, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
-            y += 44;
+            int rows = (total + cols - 1) / cols;
+            y += rows * (cs + 10) + 6;
+            Txt(new Rect(x, y, w, 52), "Paints cost " + Cars.PaintPrice + ". Star: signature paint (mastery 5). Road: road trip rewards.", 19, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
+            y += 60;
 
             // rims
             Section(ref y, x, w, "gear", "RIMS");
@@ -324,7 +361,13 @@ namespace Highway
                 var r = new Rect(x + i * (s + 12), y, s, s);
                 RR(r, colors[i], s * 0.5f);
                 RRLine(r, cur == i ? Color.white : new Color(1, 1, 1, 0.2f), s * 0.5f, cur == i ? 4f : 2f);
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !dragged) { Looks.Set(car, kind, i); RefreshPlayerCar(car); Sfx.I.Play("click"); }
+                bool locked = kind == "rimc" && i == 4 && !Mastery.ChromeRims(car);
+                if (locked) Icon(new Rect(r.center.x - 12, r.center.y - 12, 24, 24), "lock", Pal.H("455A64"));
+                if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !dragged)
+                {
+                    if (locked) { Toast("Chrome rims: reach mastery level 10 with this car"); continue; }
+                    Looks.Set(car, kind, i); RefreshPlayerCar(car); Sfx.I.Play("click");
+                }
             }
             if (names != null) Txt(new Rect(x + colors.Length * (s + 12) + 6, y, 200, s), names[Mathf.Clamp(cur, 0, names.Length - 1)].ToUpper(), 22, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
         }
@@ -436,11 +479,12 @@ namespace Highway
 
         // ---------- HUD extras ----------
 
-        Rect HornRect => new Rect(20, VH - BotInset - 150, 130, 130);
+        Rect HornRect => new Rect(Save.LeftHanded ? VW - 150 : 20, VH - BotInset - 150, 130, 130);
         Texture2D tCrack;
 
         void HudExtras(float top)
         {
+            HudEvents(top);
             // horn
             if (screen == Screen2.Run && !crashed)
             {

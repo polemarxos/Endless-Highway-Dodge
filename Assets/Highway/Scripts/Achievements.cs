@@ -53,6 +53,12 @@ namespace Highway
             new A("fp", "Behind the Wheel", "Drive 3 km in the driver's view", "cockpit_m", 3000, 200, "eye"),
             new A("gh1", "Ghostbuster", "Beat a ghost", "ghostwins", 1, 300, "trophy"),
             new A("gh5", "Ghost Hunter", "Beat 5 ghosts", "ghostwins", 5, 1000, "trophy"),
+            new A("es3", "Getaway Driver", "Lose the police 3 times", "escapes", 3, 400, "shield"),
+            new A("pit5", "Pit Crew", "Use 5 pit stops", "pits", 5, 250, "fuel"),
+            new A("tw5", "Head-On", "Get through 5 two-way stretches", "twoway", 5, 400, "car"),
+            new A("dy5", "Daily Driver", "Finish 5 daily challenges", "dailies", 5, 600, "flag"),
+            new A("trip", "End of the Road", "Reach the last road trip stop", "trip", 1, 3000, "road"),
+            new A("ms5", "Car Whisperer", "Get any car to mastery level 5", "mastery", 5, 800, "star"),
         };
 
         public static bool Done(A a) => PlayerPrefs.GetInt("ach_" + a.id, 0) == 1;
@@ -67,6 +73,8 @@ namespace Highway
                 case "maxed": { int n = 0; for (int i = 0; i < 6; i++) if (Save.Level((Up)i) >= Upgrades.Max) n++; return n; }
                 case "missions": return Missions.Done;
                 case "streak": return PlayerPrefs.GetInt("daily_streak", 0);
+                case "trip": return RoadTrip.Reached >= RoadTrip.Stops.Length - 1 ? 1 : 0;
+                case "mastery": { int b = 0; for (int i = 0; i < Cars.All.Length; i++) b = Mathf.Max(b, Mastery.Level(i)); return b; }
                 default: return Stats.Get(key);
             }
         }
@@ -88,7 +96,7 @@ namespace Highway
 
         public static void CheckAll()
         {
-            foreach (var k in new[] { "cars", "maxed", "missions", "streak", "biomes" }) Check(k);
+            foreach (var k in new[] { "cars", "maxed", "missions", "streak", "biomes", "trip", "mastery" }) Check(k);
         }
     }
 }

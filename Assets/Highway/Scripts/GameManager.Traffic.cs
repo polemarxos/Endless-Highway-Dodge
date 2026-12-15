@@ -49,6 +49,9 @@ namespace Highway
         {
             c.type = type; c.lane = lane; c.laneTo = -1; c.half = CarArt.HalfSize(type);
             c.threat = c.passedMid = c.overtaken = c.flying = c.cone = c.decor = c.emergency = c.gaveWay = false;
+            c.cop = c.police = c.oncoming = c.ice = false;
+            c.t.GetComponent<MeshRenderer>().sharedMaterial = World.Mat;
+            c.t.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             c.laneT = 0f; c.signalT = 0f; c.brakeT = 0f; c.spd = TrafficSpeed; c.blockT = 0f; c.thinkT = Random.Range(0.5f, 2f);
             c.brake.SetActive(false); c.indL.SetActive(false); c.indR.SetActive(false);
         }
@@ -120,7 +123,7 @@ namespace Highway
             float m = 3.5f;
             foreach (var c in cars)
             {
-                if (c.flying || c.decor || c.emergency) continue;
+                if (c.flying || c.decor || c.emergency || c.cop) continue;
                 float z = c.t.position.z;
                 if (z < -3f) continue;
                 int la = c.lane, lb = c.Changing ? c.laneTo : -1;
@@ -150,6 +153,7 @@ namespace Highway
         void TrafficAI(Car c, float dt)
         {
             float z = c.t.position.z;
+            if (c.cop) { PoliceAI(c, dt); return; }
             if (c.emergency) { EmergencyAI(c, dt); return; }
 
             // lane change in progress: signal first, then move across
@@ -191,7 +195,7 @@ namespace Highway
                 int dir = Random.value < 0.5f ? -1 : 1;
                 int nl = c.lane + dir;
                 if (nl < 0 || nl > 2) nl = c.lane - dir;
-                if (nl == rwLane && InRoadworks(z)) return;
+                if (nl == LaneBlockedAt(z)) return;
                 if (!LaneClear(c, nl, z - c.half.x - 8f, z + c.half.x + 8f)) return;
                 if (!Passable(c, c.lane, nl, 0f)) return;
                 c.laneTo = nl; c.laneT = 0f; c.signalT = 1.0f;
@@ -225,7 +229,7 @@ namespace Highway
             Car best = null; float bz = range;
             foreach (var c in cars)
             {
-                if (c.flying || c.cone || c.decor || c.emergency || c.Changing) continue;
+                if (c.flying || c.cone || c.decor || c.emergency || c.cop || c.oncoming || c.Changing) continue;
                 float z = c.t.position.z;
                 if (z < 3f || z > bz) continue;
                 if (c.lane != targetLane) continue;
@@ -235,7 +239,7 @@ namespace Highway
             foreach (int dir in Random.value < 0.5f ? new[] { -1, 1 } : new[] { 1, -1 })
             {
                 int nl = best.lane + dir;
-                if (nl < 0 || nl > 2 || (nl == rwLane && InRoadworks(bz))) continue;
+                if (nl < 0 || nl > 2 || nl == LaneBlockedAt(bz)) continue;
                 float z = best.t.position.z;
                 if (!LaneClear(best, nl, z - best.half.x - 6f, z + best.half.x + 6f)) continue;
                 if (!Passable(best, best.lane, nl, 0f)) continue;
@@ -250,7 +254,7 @@ namespace Highway
         bool InRoadworks(float z) => rwLane >= 0 && dist + z > rwStart - 30f && dist + z < rwEnd + 30f;
 
         /// <summary>Lane closed at an absolute road position, or -1.</summary>
-        int ClosedLaneAt(float abs) => rwLane >= 0 && abs > rwStart - 40f && abs < rwEnd + 20f ? rwLane : -1;
+        int ClosedLaneAt(float abs) => rwLane >= 0 && abs > rwStart - 40f && abs < rwEnd + 20f ? rwLane : InTwoWayAbs(abs) ? 0 : -1;
 
         static Mesh coneMesh, barrierMesh, signMesh;
 
@@ -289,7 +293,7 @@ namespace Highway
             signMesh = mb.Build("sign");
         }
 
-        Car SpawnStatic(Mesh mesh, Vector3 pos, bool decor, Vector2 half)
+        Car SpawnStatic(Mesh mesh, Vector3 pos, bool decor, Vector2 half, bool glow = false)
         {
             Car c;
             if (carPool.Count > 0) { c = carPool[carPool.Count - 1]; carPool.RemoveAt(carPool.Count - 1); }
@@ -304,6 +308,12 @@ namespace Highway
             c.half = half;
             c.cone = !decor; c.decor = decor; c.spd = 0f;
             c.t.GetComponent<MeshFilter>().sharedMesh = mesh;
+            if (glow)
+            {
+                var mr = c.t.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = World.GlowMat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             c.glow.SetActive(false);
             c.t.position = pos;
             c.t.rotation = Quaternion.identity;
@@ -378,7 +388,7 @@ namespace Highway
                 foreach (int dir in new[] { -1, 1 })
                 {
                     int nl = c.lane + dir;
-                    if (nl < 0 || nl > 2 || nl == rwLane) continue;
+                    if (nl < 0 || nl > 2 || nl == LaneBlockedAt(z)) continue;
                     if (Mathf.Abs(World.LaneX(nl) - px) < 2f && z > -12f && z < 8f) continue; // don't cut into the player
                     if (!LaneClear(c, nl, z - c.half.x - 5f, z + c.half.x + 22f)) continue;
                     c.laneTo = nl; c.laneT = 0f; c.signalT = 0f;
@@ -406,7 +416,7 @@ namespace Highway
                     foreach (int dir in Random.value < 0.5f ? new[] { -1, 1 } : new[] { 1, -1 })
                     {
                         int nl = c.lane + dir;
-                        if (nl < 0 || nl > 2 || nl == rwLane) continue;
+                        if (nl < 0 || nl > 2 || nl == LaneBlockedAt(z)) continue;
                         if (Mathf.Abs(World.LaneX(nl) - World.LaneX(targetLane)) < 1f) continue;
                         if (!LaneClear(c, nl, z - c.half.x - 4f, z + c.half.x + 30f)) continue;
                         c.laneTo = nl; c.laneT = 0f; c.signalT = 0f;
@@ -478,29 +488,18 @@ namespace Highway
             inTunnel = tun;
             if (FirstPerson) cockpitM += speed * dt;
 
-            // roadworks
-            if (rwLane >= 0 && dist > rwEnd + 40f)
-            {
-                rwLane = -1; runRoadworks++;
-                nextRoadworks = dist + Random.Range(1600f, 2600f);
-            }
-            if (rwLane < 0 && dist > nextRoadworks && world.KindAt(SpawnZ) == World.Kind.Normal && emergencyCar == null && emergencyWarn <= 0f)
-                StartRoadworks();
-
-            // emergency vehicles
+            // emergency vehicle: warning, then it appears behind
             if (emergencyWarn > 0f)
             {
                 emergencyWarn -= dt;
                 if (emergencyWarn <= 0f) SpawnEmergency();
             }
-            else if (emergencyCar == null && dist > nextEmergency && rwLane < 0)
-            {
-                StartEmergency();
-                nextEmergency = dist + Random.Range(1300f, 2400f);
-            }
             if (emergencyCar != null && !cars.Contains(emergencyCar)) emergencyCar = null;
+            ScheduleEvents(dt);
             UpdateMirror(dt);
-            Sfx.I.Siren(emergencyCar != null && emergencyCar.t.position.z < 60f ? Mathf.Clamp01(1f - Mathf.Abs(emergencyCar.t.position.z) / 70f) : 0f);
+            float siren = emergencyCar != null && emergencyCar.t.position.z < 60f ? Mathf.Clamp01(1f - Mathf.Abs(emergencyCar.t.position.z) / 70f) : 0f;
+            if (chase) foreach (var cp in cops) siren = Mathf.Max(siren, Mathf.Clamp01(1f - Mathf.Abs(cp.t.position.z) / 70f));
+            Sfx.I.Siren(siren);
 
             // interceptor: traffic ahead moves aside by itself
             if (CurCar.siren && hornT <= 0f) { MoveOver(40f); hornT = 1.5f; }
@@ -526,7 +525,9 @@ namespace Highway
 
         void UpdateMirror(float dt)
         {
-            bool want = screen == Screen2.Run && !crashed && (emergencyWarn > 0f || (emergencyCar != null && emergencyCar.t.position.z < 6f));
+            bool copsNear = false;
+            if (chase) foreach (var cp in cops) if (cp.t.position.z < 6f && cp.t.position.z > -80f) copsNear = true;
+            bool want = screen == Screen2.Run && !crashed && (emergencyWarn > 0f || copsNear || (emergencyCar != null && emergencyCar.t.position.z < 6f));
             mirrorK = Mathf.MoveTowards(mirrorK, want ? 1f : 0f, dt * 4f);
             if (mirrorK <= 0f) { if (mirrorCam != null) mirrorCam.enabled = false; return; }
             if (mirrorCam == null)

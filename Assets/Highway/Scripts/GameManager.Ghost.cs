@@ -98,7 +98,7 @@ namespace Highway
             if (mq != null && (mq.state == Mqtt.St.Connected || mq.state == Mqtt.St.Connecting)) return;
             mq?.Close();
             mq = new Mqtt();
-            ghostSub = false;
+            ghostSub = false; lbSub = false;
             mq.Connect(NetHost, NetPort, "hwd-" + Save.DriverId + "-" + UnityEngine.Random.Range(0, 9999), null);
         }
 
@@ -110,10 +110,12 @@ namespace Highway
             {
                 if (!ghostSub) { mq.Subscribe(GhostTopic + "+"); ghostSub = true; }
                 if (pendingPublish != null) { mq.Publish(GhostTopic + Save.DriverId, pendingPublish, true); pendingPublish = null; }
+                LbTick();
             }
             int n = 0;
-            while (n++ < 30 && mq.TryGet(out var topic, out var text))
+            while (n++ < 40 && mq.TryGet(out var topic, out var text))
             {
+                if (LbMessage(topic, text)) continue;
                 if (!topic.StartsWith(GhostTopic)) continue;
                 string id = topic.Substring(GhostTopic.Length);
                 if (string.IsNullOrEmpty(text)) { ghosts.Remove(id); continue; }

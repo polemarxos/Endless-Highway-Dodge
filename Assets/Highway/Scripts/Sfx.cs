@@ -288,6 +288,24 @@ namespace Highway
                 return s * Env(k, 0.02f, 0.8f) * 0.3f;
             }, 0.3f);
 
+            Make("shutter", 0.35f, (t, k) =>
+            {
+                // speed camera: a mechanical clack and a capacitor whine
+                float clack = t < 0.03f ? Noise() * (1f - t / 0.03f) : 0f;
+                float whine = Mathf.Sin(t * TAU * (2400f + 3000f * k)) * Mathf.Exp(-t * 9f) * 0.25f;
+                return clack * 0.9f + whine;
+            }, 0.2f);
+            float th1 = 0f, th2 = 0f;
+            Make("thunder", 3.5f, (t, k) =>
+            {
+                // crack, then a long rolling rumble
+                th1 += (Noise() - th1) * (t < 0.15f ? 0.6f : 0.03f);
+                th2 += (th1 - th2) * 0.02f;
+                float roll = 0.6f + 0.4f * Mathf.Sin(t * TAU * 1.3f) * Mathf.Sin(t * TAU * 0.37f);
+                float crack = t < 0.2f ? Noise() * (1f - t / 0.2f) * 0.6f : 0f;
+                return (th1 * 2.2f + th2 * 3f) * roll * Mathf.Pow(1f - k, 1.6f) + crack;
+            }, 0.5f);
+
             Make("click", 0.07f, (t, k) => (Mathf.Sin(t * 1600f * TAU) * 0.6f + Mathf.Sin(t * 3200f * TAU) * 0.2f) * Mathf.Exp(-t * 70f) * 0.5f);
 
             float sp = 0f;

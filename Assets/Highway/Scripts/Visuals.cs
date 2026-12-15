@@ -175,7 +175,7 @@ namespace Highway
             new Look { hor = Pal.H("F2F5F8"), top = Pal.H("D7E2EE"), hills = Pal.H("E9EEF3"), warm = -0.2f },     // snow
         };
         Look cur = Looks[0];
-        public float tunnel;
+        public float tunnel, fogK, dustK, flash;
 
         public void SetBiome(Biome b, float dt)
         {
@@ -217,10 +217,19 @@ namespace Highway
                 sky.SetColor("_SunColor", sunCol * Mathf.Clamp01(dl * 2f) * (1f - rain * 0.9f));
                 sky.SetFloat("_Stars", Mathf.Clamp01(0.3f - dl) * 3f * (1f - rain));
             }
+            // weather extremes: thick fog, sandstorm dust, lightning
+            Color dust = Pal.H("C9A06A") * Mathf.Lerp(0.35f, 1f, dl);
+            Color fogCol = Color.Lerp(Color.Lerp(hor, Pal.H("B8BEC4") * Mathf.Lerp(0.3f, 1f, dl), fogK), dust, dustK);
+            hor = Color.Lerp(hor, fogCol, Mathf.Max(fogK, dustK) * 0.8f);
+            top = Color.Lerp(top, fogCol, Mathf.Max(fogK * 0.6f, dustK * 0.85f));
+            if (flash > 0f) { hor = Color.Lerp(hor, Color.white, flash * 0.6f); top = Color.Lerp(top, Pal.H("D6DEFF"), flash * 0.7f); }
+            if (sky != null) { sky.SetColor("_Top", top); sky.SetColor("_Horizon", hor); }
             cam.backgroundColor = hor;
-            RenderSettings.fogColor = hor;
-            RenderSettings.fogStartDistance = Mathf.Lerp(80f, 25f, rain);
-            RenderSettings.fogEndDistance = Mathf.Lerp(190f, 110f, rain);
+            RenderSettings.fogColor = fogCol;
+            float heavy = Mathf.Max(fogK, dustK);
+            RenderSettings.fogStartDistance = Mathf.Lerp(Mathf.Lerp(80f, 25f, rain), 4f, heavy);
+            RenderSettings.fogEndDistance = Mathf.Lerp(Mathf.Lerp(190f, 110f, rain), 62f, heavy);
+            sun.intensity += flash * 2.5f;
             float amb = 1f - tunnel * 0.7f;
             RenderSettings.ambientSkyColor = Color.Lerp(top, hor, 0.4f) * Mathf.Lerp(0.55f, 1.05f, dl) * amb;
             RenderSettings.ambientEquatorColor = hor * Mathf.Lerp(0.45f, 0.85f, dl) * amb;

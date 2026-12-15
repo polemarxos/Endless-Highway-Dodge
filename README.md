@@ -4,7 +4,7 @@
 
 A small Android endless driving game in Unity 6. You drive down a 3-lane highway, swipe to change lanes around the traffic, and pick up fuel cans before the tank runs out. The speed keeps going up.
 
-## Game (0.3.0, beta)
+## Game (0.4.0, beta)
 - **Swipe left/right** to change lanes. Traffic comes in rows, and there is always a lane you can reach.
 - **Fuel**: the tank drains as you drive (faster at high speed). Red fuel cans refill it. Run dry and you coast to a stop.
 - **Coins** in lines on the road, **near-miss bonus** for passing a car at the last moment, with combos.
@@ -19,6 +19,10 @@ A small Android endless driving game in Unity 6. You drive down a 3-lane highway
 - **Cars**: 9, each with perks, stat bars and a 40-second test drive. Looks: paint, rims (4 styles, 4 colours), spoilers, liveries, underglow, plate text.
 - **Awards**: 38 medals with coin rewards.
 - **Ghost race**: best runs are posted to the Agora server (MQTT, retained `bg/highway/ghost/<id>`); race any ghost or a friend's by code, on the same road seed.
+- **More road events** (one at a time, `GameManager.Events2.cs`): speed-camera gantries watching 1–2 lanes start a police chase (escape: 25 s, a tunnel or dropping them in traffic; 3 s on your bumper = busted, 30% fine); forks (left = risky x2 coins, right = safe); pit stops (right lane = full tank + repair); two-way stretches (oncoming traffic in lane 0, coins x2).
+- **Extreme weather**: fog, sandstorm (desert), black ice patches (snow, the car slides), thunderstorms with lightning (night).
+- **Daily challenge** (seed, car and rule from the date), **leaderboards** on the Agora server (retained `bg/highway/lb/<id>`: today / week / all time), **road trip map** (stops by total km, coins and exclusive paints), **car mastery** (levels by metres driven per car).
+- **Controls**: swipe, tap halves or tilt; left-handed HUD; vibration pulses. **Crashes**: debris, sparks, slow-motion crash camera.
 - **Two cameras**: chase camera or driver's view (dashboard, steering wheel).
 - **Graphics**: physically based shading (glossy paint, glass, chrome), real-time shadows and reflections, gradient sky with sun, stars and distant hills, textured and wet asphalt, bloom + tone mapping. A Low setting turns the expensive parts off.
 - **Sound**: live engine synthesis (RPM through a 6-speed gearbox, combustion pulses through resonant filters), tyre/wind/rain loops and layered effects.
@@ -50,6 +54,12 @@ Assets/Highway/Scripts/
   GameManager.UI2.cs title, garage (cars, looks), ghost race, awards, HUD extras
   GameManager.Traffic.cs  smart traffic, roadworks, emergency vehicles, horn, damage
   GameManager.Ghost.cs    ghost recording, racing and the Agora server
+  GameManager.Events2.cs  event scheduler: speed cameras + police chase, forks, pit stops, two-way, weather
+  GameManager.Online.cs   leaderboards, daily challenge, end-of-run progression
+  GameManager.Crash.cs    debris and sparks
+  GameManager.UI3.cs      ranks, road trip map, event HUD
+  EventArt.cs        gantries, fuel station, signs, black ice, centre line
+  Haptics.cs         short vibrations
   Achievements.cs    the awards
   Mqtt.cs            tiny MQTT client for the Agora server
   World.cs           the endless road: biomes, tunnels, bridges, scenery, street lamps

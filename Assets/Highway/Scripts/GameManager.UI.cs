@@ -199,6 +199,8 @@ namespace Highway
                 case Screen2.Over: OverUI(); break;
                 case Screen2.Ghosts: GhostsUI(); break;
                 case Screen2.Awards: AwardsUI(); break;
+                case Screen2.Ranks: RanksUI(); break;
+                case Screen2.Map: MapUI(); break;
             }
             DrawToasts();
         }
@@ -319,12 +321,17 @@ namespace Highway
         {
             Fill(new Rect(0, 0, VW, VH), new Color(0.02f, 0.03f, 0.05f, 0.55f));
             Header("SETTINGS", () => screen = Screen2.Title);
-            var p = new Rect(24, TopInset + 140, VW - 48, 640);
+            var p = new Rect(24, TopInset + 140, VW - 48, 830);
             Panel(p, 28);
             float y = p.y + 20, rh = 96;
             SettingRow(p, ref y, rh, "sound", "Sound", Save.Sound, v => { Save.Sound = v; Sfx.I.ApplySettings(); });
             SettingRow(p, ref y, rh, "car", "Engine sound", Save.Music, v => Save.Music = v);
             SettingRow(p, ref y, rh, "vibrate", "Vibration", Save.Vibrate, v => Save.Vibrate = v);
+            RowLabel(p, y, rh, "hand", "Steering");
+            Save.Steer = Segmented(new Rect(p.xMax - 360, y + 14, 336, rh - 28), new[] { "SWIPE", "TAP", "TILT" }, Save.Steer);
+            y += rh;
+            Fill(new Rect(p.x + 24, y, p.width - 48, 2), Line);
+            SettingRow(p, ref y, rh, "hand", "Left-handed layout", Save.LeftHanded, v => Save.LeftHanded = v);
             // camera and graphics
             RowLabel(p, y, rh, "camera", "Camera");
             Save.CamMode = Segmented(new Rect(p.xMax - 330, y + 14, 306, rh - 28), new[] { "CHASE", "DRIVER" }, Save.CamMode);
@@ -334,7 +341,7 @@ namespace Highway
             int g = Segmented(new Rect(p.xMax - 330, y + 14, 306, rh - 28), new[] { "HIGH", "LOW" }, Save.HighGraphics ? 0 : 1);
             if ((g == 0) != Save.HighGraphics) { Save.HighGraphics = g == 0; Visuals.I.ApplyQuality(); }
             y += rh;
-            Txt(new Rect(p.x + 24, y + 6, p.width - 48, 50), "Low graphics turns off shadows, reflections and glow for older phones.", 22, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
+            Txt(new Rect(p.x + 24, y + 6, p.width - 48, 60), "Tap: touch the left or right half of the screen. Tilt: lean the phone. Low graphics turns off shadows, reflections and glow.", 22, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
 
             float sy = p.yMax + 30;
             Txt(new Rect(0, sy, VW, 40), "RUNS " + Save.Runs + "   ·   " + (Save.TotalMeters / 1000f).ToString("0.0") + " KM DRIVEN   ·   BEST " + Save.Best.ToString("N0") + " M", 26, Color.white, TextAnchor.MiddleCenter, F.Bold);
@@ -399,7 +406,7 @@ namespace Highway
             if (low && !outOfFuel)
                 Pill(new Rect(VW * 0.5f - 120, top + 184, 240, 52), new Color(0.94f, 0.27f, 0.27f, 0.9f), "fuel", Color.white, "LOW FUEL", 28, Color.white);
 
-            Speedo(new Rect(VW - 236, VH - BotInset - 252, 220, 220));
+            Speedo(new Rect(Save.LeftHanded ? 16 : VW - 236, VH - BotInset - 252, 220, 220));
             HudExtras(top);
 
             // power-ups bottom-left
@@ -453,7 +460,7 @@ namespace Highway
 
         void PowerChip(float y, string icon, string name, float k, Color c)
         {
-            var r = new Rect(20, y, 240, 62);
+            var r = new Rect(Save.LeftHanded ? VW - 260 : 20, y, 240, 62);
             RR(r, Ink, 31);
             var ic = new Rect(r.x + 7, r.y + 7, 48, 48);
             RR(ic, c, 24);
@@ -557,8 +564,15 @@ namespace Highway
                 Txt(new Rect(r.xMax - 240, y + 2, 200, 58), rows[i][2], 32, Color.white, TextAnchor.MiddleRight, F.Bold, 0f);
             }
 
+            // progress: car mastery and the road trip
+            {
+                int lv = Mastery.Level(RunCar);
+                int rs = RoadTrip.Reached;
+                string trip = rs < RoadTrip.Stops.Length - 1 ? (RoadTrip.Stops[rs + 1].km - RoadTrip.Km).ToString("0.0") + " km to " + RoadTrip.Stops[rs + 1].name : "Road trip complete";
+                Txt(new Rect(r.x, r.yMax + 8, r.width, 34), Cars.All[RunCar].name.ToUpper() + " LV " + lv + "  ·  " + trip, 21, Gold, TextAnchor.MiddleCenter, F.Bold, 0.5f);
+            }
             int cl = Missions.Claimable;
-            if (cl > 0) Pill(new Rect(VW * 0.5f - 230, r.yMax + 18, 460, 56), new Color(0.55f, 0.36f, 0.96f, 0.3f), "flag", Pal.H("C4B5FD"), cl + (cl == 1 ? " MISSION" : " MISSIONS") + " READY TO CLAIM", 26, Color.white);
+            if (cl > 0) Pill(new Rect(VW * 0.5f - 230, r.yMax + 50, 460, 56), new Color(0.55f, 0.36f, 0.96f, 0.3f), "flag", Pal.H("C4B5FD"), cl + (cl == 1 ? " MISSION" : " MISSIONS") + " READY TO CLAIM", 26, Color.white);
 
             float by = VH - BotInset - 250;
             if (Btn(new Rect(30, by, VW - 60, 120), raceGhost != null ? "RACE AGAIN" : "DRIVE AGAIN", Primary, "play", 50)) { overT = 0f; StartRun(false, raceGhost); }

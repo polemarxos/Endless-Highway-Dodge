@@ -71,8 +71,19 @@ namespace Highway
             Pal.H("E53935"), Pal.H("FDD835"), Pal.H("1E88E5"), Pal.H("FF6D00"), Pal.H("26C6DA"),
             Pal.H("43A047"), Pal.H("8E24AA"), Pal.H("F5F5F5"), Pal.H("212121"), Pal.H("EC407A"),
             Pal.H("8D6E63"), Pal.H("607D8B"),
+            // road trip exclusives (indices 12..18): earned on the map, not bought
+            Pal.H("1B5E20"), Pal.H("F8F4EC"), Pal.H("E8542E"), Pal.H("7FD3F7"), Pal.H("FF2D95"), Pal.H("D4AF37"), Pal.H("3A3F4B"),
         };
         public const int PaintPrice = 150;
+        public const int FirstMapPaint = 12;
+        public static bool IsMapPaint(int p) => p >= FirstMapPaint;
+
+        /// <summary>Signature paint per car, unlocked at mastery level 5.</summary>
+        public static readonly Color[] Signature =
+        {
+            Pal.H("C62828"), Pal.H("FFB300"), Pal.H("0D47A1"), Pal.H("FF3D00"), Pal.H("00BFA5"),
+            Pal.H("4A148C"), Pal.H("33691E"), Pal.H("263238"), Pal.H("FFEA00"),
+        };
     }
 
     /// <summary>Shop items for the look of a car. Unlocks are shared by every car; each car keeps its own choice.</summary>
@@ -80,7 +91,7 @@ namespace Highway
     {
         public static readonly string[] RimNames = { "Classic 5", "Mesh", "Turbine", "Deep Dish" };
         public static readonly int[] RimPrice = { 0, 400, 600, 800 };
-        public static readonly string[] RimColorNames = { "Silver", "Black", "Gold", "Bronze" };
+        public static readonly string[] RimColorNames = { "Silver", "Black", "Gold", "Bronze", "Chrome" };
         public static readonly string[] SpoilerNames = { "None", "Lip", "Wing", "GT Wing" };
         public static readonly int[] SpoilerPrice = { 0, 300, 600, 1000 };
         public static readonly string[] LiveryNames = { "Plain", "Racing stripes", "Side stripe", "Flames", "Two-tone roof", "Race number" };
@@ -185,7 +196,18 @@ namespace Highway
         /// <summary>Paint for a car: -1 = its factory colour.</summary>
         public static int Paint(int car) => PlayerPrefs.GetInt("paintsel_" + car, -1);
         public static void SetPaint(int car, int p) { PlayerPrefs.SetInt("paintsel_" + car, p); PlayerPrefs.Save(); }
-        public static Color PaintColor(int car) { int p = Paint(car); return p < 0 ? Cars.All[car].defaultPaint : Cars.Paints[p]; }
+        /// <summary>Paint for a car: -1 factory colour, -2 signature paint (mastery 5), else a paint index.</summary>
+        public static Color PaintColor(int car)
+        {
+            int p = Paint(car);
+            if (p == -2) return Cars.Signature[Mathf.Clamp(car, 0, Cars.Signature.Length - 1)];
+            return p < 0 || p >= Cars.Paints.Length ? Cars.All[car].defaultPaint : Cars.Paints[p];
+        }
+
+        // ---------- settings added in 0.4 ----------
+        /// <summary>0 swipe, 1 tap left/right, 2 tilt.</summary>
+        public static int Steer { get => PlayerPrefs.GetInt("steer", 0); set { PlayerPrefs.SetInt("steer", value); PlayerPrefs.Save(); } }
+        public static bool LeftHanded { get => B("lefty", false); set => SB("lefty", value); }
 
         /// <summary>Daily reward: returns the streak day (1..) if a reward is due today, else 0.</summary>
         public static int ClaimDaily(out int coins)
@@ -202,6 +224,126 @@ namespace Highway
             Coins += coins;
             PlayerPrefs.Save();
             return streak;
+        }
+    }
+
+    /// <summary>Each car levels up with the metres driven in it.</summary>
+    public static class Mastery
+    {
+        public const int MaxLevel = 10;
+        public static int Metres(int car) => PlayerPrefs.GetInt("mast_" + car, 0);
+        /// <summary>Metres needed to reach a level (L2 2 km, L3 6 km, L4 12 km ... L10 90 km).</summary>
+        public static int Need(int level) => 1000 * level * (level - 1);
+        public static int Level(int car)
+        {
+            int m = Metres(car), l = 1;
+            while (l < MaxLevel && m >= Need(l + 1)) l++;
+            return l;
+        }
+        public static float Progress(int car)
+        {
+            int l = Level(car);
+            if (l >= MaxLevel) return 1f;
+            return Mathf.InverseLerp(Need(l), Need(l + 1), Metres(car));
+        }
+        /// <summary>Adds metres; returns the new level if it went up, else 0.</summary>
+        public static int Add(int car, int metres)
+        {
+            int before = Level(car);
+            PlayerPrefs.SetInt("mast_" + car, Metres(car) + metres);
+            int after = Level(car);
+            if (after > before && after >= MaxLevel) Save.Coins += 1000;
+            return after > before ? after : 0;
+        }
+        public static float CoinBonus(int car) => 1f + 0.02f * (Level(car) - 1);
+        public static bool SignatureUnlocked(int car) => Level(car) >= 5;
+        public static bool ChromeRims(int car) => Level(car) >= MaxLevel;
+    }
+
+    /// <summary>The road trip: destinations unlocked by total distance driven.</summary>
+    public static class RoadTrip
+    {
+        public class Stop { public string name, blurb; public int km, coins, paint; }
+        public static readonly Stop[] Stops =
+        {
+            new Stop { name = "Home Town", km = 0, blurb = "Where it all starts." },
+            new Stop { name = "Lakeside", km = 5, coins = 300, paint = -1, blurb = "A quiet road along the water." },
+            new Stop { name = "Old Mill", km = 12, coins = 400, paint = 12, blurb = "Racing Green paint." },
+            new Stop { name = "Harbour City", km = 25, coins = 600, paint = 13, blurb = "Pearl White paint." },
+            new Stop { name = "Red Canyon", km = 45, coins = 1000, paint = 14, blurb = "Canyon Orange paint." },
+            new Stop { name = "Frost Peak", km = 70, coins = 1500, paint = 15, blurb = "Glacier Blue paint." },
+            new Stop { name = "Neon Bay", km = 100, coins = 2500, paint = 16, blurb = "Neon Pink paint." },
+            new Stop { name = "Gold Coast", km = 150, coins = 4000, paint = 17, blurb = "Solid Gold paint." },
+            new Stop { name = "End of the Road", km = 250, coins = 8000, paint = 18, blurb = "Gunmetal paint. You made it." },
+        };
+        public static float Km => Save.TotalMeters / 1000f;
+        public static int Reached { get { int n = 0; for (int i = 0; i < Stops.Length; i++) if (Km >= Stops[i].km) n = i; return n; } }
+        public static bool Claimed(int i) => i == 0 || PlayerPrefs.GetInt("trip_" + i, 0) == 1;
+
+        /// <summary>Pays every newly reached stop; returns their names.</summary>
+        public static System.Collections.Generic.List<string> ClaimNew()
+        {
+            var got = new System.Collections.Generic.List<string>();
+            for (int i = 1; i < Stops.Length; i++)
+            {
+                if (Claimed(i) || Km < Stops[i].km) continue;
+                PlayerPrefs.SetInt("trip_" + i, 1);
+                Save.Coins += Stops[i].coins;
+                if (Stops[i].paint >= 0) Save.OwnPaint(Stops[i].paint);
+                got.Add(Stops[i].name);
+            }
+            PlayerPrefs.Save();
+            return got;
+        }
+    }
+
+    /// <summary>One shared challenge per day: same road, car and rule for everyone.</summary>
+    public static class Daily
+    {
+        public enum Rule { RushHour, NightDrive, NitroRush, Thrifty, WildWeather }
+        public static readonly string[] RuleNames = { "Rush hour", "Night drive", "Nitro rush", "Thrifty", "Wild weather" };
+        public static readonly string[] RuleInfo =
+        {
+            "Much heavier traffic.",
+            "It is night the whole way.",
+            "Nitro every 300 m, no shields or magnets.",
+            "Fuel cans are rare.",
+            "Fog, ice and storms all the way.",
+        };
+        public static string Key => System.DateTime.UtcNow.ToString("yyyyMMdd");
+        static int DayNo => (int)(System.DateTime.UtcNow.Date - new System.DateTime(2026, 1, 1)).TotalDays;
+        public static int Seed => 7919 * DayNo + 104729;
+        public static Rule TodayRule => (Rule)(DayNo % 5);
+        public static int Car => (DayNo * 7 + 3) % Cars.All.Length;
+        public static int Best => PlayerPrefs.GetString("daily_key", "") == Key ? PlayerPrefs.GetInt("daily_best", 0) : 0;
+        public static bool Played => PlayerPrefs.GetString("daily_key", "") == Key;
+        /// <summary>Records a score; returns true on the first run of the day (bonus).</summary>
+        public static bool Submit(int metres)
+        {
+            bool first = !Played;
+            if (first) { PlayerPrefs.SetString("daily_key", Key); PlayerPrefs.SetInt("daily_best", 0); }
+            if (metres > PlayerPrefs.GetInt("daily_best", 0)) PlayerPrefs.SetInt("daily_best", metres);
+            PlayerPrefs.Save();
+            return first;
+        }
+    }
+
+    public static class Week
+    {
+        public static string Key
+        {
+            get
+            {
+                var d = System.DateTime.UtcNow;
+                int w = System.Globalization.CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(d, System.Globalization.CalendarWeekRule.FirstFourDayWeek, System.DayOfWeek.Monday);
+                return d.Year + "W" + w;
+            }
+        }
+        public static int Best => PlayerPrefs.GetString("week_key", "") == Key ? PlayerPrefs.GetInt("week_best", 0) : 0;
+        public static void Submit(int metres)
+        {
+            if (PlayerPrefs.GetString("week_key", "") != Key) { PlayerPrefs.SetString("week_key", Key); PlayerPrefs.SetInt("week_best", 0); }
+            if (metres > PlayerPrefs.GetInt("week_best", 0)) PlayerPrefs.SetInt("week_best", metres);
         }
     }
 }

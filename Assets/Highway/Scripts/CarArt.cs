@@ -21,7 +21,7 @@ namespace Highway
         {
             public int rim, rimColor, spoiler, livery, number = 7;
             public Color second = Color.white;
-            public static readonly Color[] RimColors = { Pal.H("C9CED3"), Pal.H("1E1F22"), Pal.H("D4AF37"), Pal.H("B87333") };
+            public static readonly Color[] RimColors = { Pal.H("C9CED3"), Pal.H("1E1F22"), Pal.H("D4AF37"), Pal.H("B87333"), Pal.H("F4F8FB") }; // 4 = chrome (mastery 10)
         }
 
         /// <summary>Traffic types that share a body shape with a player car.</summary>
