@@ -56,14 +56,14 @@ namespace Highway
         public static readonly CarDef[] All =
         {
             new CarDef { name = "Rookie", price = 0, body = 0, defaultPaint = Pal.H("E53935"), perkText = "A trusty hatchback. No tricks." },
-            new CarDef { name = "Cabbie", price = 1500, body = 1, defaultPaint = Pal.H("FDD835"), coinMul = 1.25f, perkText = "+25% coins from everything." },
-            new CarDef { name = "Hauler", price = 3000, body = 2, defaultPaint = Pal.H("1E88E5"), saves = 1, engine = Engine.Diesel, handling = 0.92f, perkText = "Survives the first crash of every run." },
-            new CarDef { name = "Viper", price = 6000, body = 3, defaultPaint = Pal.H("FF6D00"), handling = 1.25f, nearMul = 2f, engine = Engine.Sports, perkText = "Quicker lane changes, double near-miss coins." },
-            new CarDef { name = "Volt", price = 10000, body = 4, defaultPaint = Pal.H("26C6DA"), fuelUse = 0.7f, engine = Engine.Electric, perkText = "Electric: uses 30% less fuel." },
-            new CarDef { name = "Brute", price = 15000, body = CarArt.Muscle, defaultPaint = Pal.H("212121"), nitroMul = 1.6f, coinMul = 1.1f, engine = Engine.V8, perkText = "V8 muscle: Nitro lasts 60% longer, +10% coins." },
-            new CarDef { name = "Ranger", price = 20000, body = CarArt.Suv, defaultPaint = Pal.H("2E7D32"), tankMul = 1.35f, saves = 1, handling = 0.95f, engine = Engine.Diesel, perkText = "Big SUV: 35% bigger tank, survives one crash." },
-            new CarDef { name = "Interceptor", price = 30000, body = CarArt.Interceptor, defaultPaint = Pal.H("F5F5F5"), siren = true, handling = 1.1f, coinMul = 1.15f, engine = Engine.V8, perkText = "Siren: traffic ahead moves over. +15% coins." },
-            new CarDef { name = "Apex", price = 45000, body = CarArt.Super, defaultPaint = Pal.H("FDD835"), handling = 1.35f, nearMul = 2f, coinMul = 1.3f, engine = Engine.Sports, perkText = "Supercar: fastest steering, 2x near misses, +30% coins." },
+            new CarDef { name = "Cabbie", price = 4500, body = 1, defaultPaint = Pal.H("FDD835"), coinMul = 1.25f, perkText = "+25% coins from everything." },
+            new CarDef { name = "Hauler", price = 9000, body = 2, defaultPaint = Pal.H("1E88E5"), saves = 1, engine = Engine.Diesel, handling = 0.92f, perkText = "Survives the first crash of every run." },
+            new CarDef { name = "Viper", price = 18000, body = 3, defaultPaint = Pal.H("FF6D00"), handling = 1.25f, nearMul = 2f, engine = Engine.Sports, perkText = "Quicker lane changes, double near-miss coins." },
+            new CarDef { name = "Volt", price = 30000, body = 4, defaultPaint = Pal.H("26C6DA"), fuelUse = 0.7f, engine = Engine.Electric, perkText = "Electric: uses 30% less fuel." },
+            new CarDef { name = "Brute", price = 45000, body = CarArt.Muscle, defaultPaint = Pal.H("212121"), nitroMul = 1.6f, coinMul = 1.1f, engine = Engine.V8, perkText = "V8 muscle: Nitro lasts 60% longer, +10% coins." },
+            new CarDef { name = "Ranger", price = 60000, body = CarArt.Suv, defaultPaint = Pal.H("2E7D32"), tankMul = 1.35f, saves = 1, handling = 0.95f, engine = Engine.Diesel, perkText = "Big SUV: 35% bigger tank, survives one crash." },
+            new CarDef { name = "Interceptor", price = 90000, body = CarArt.Interceptor, defaultPaint = Pal.H("F5F5F5"), siren = true, handling = 1.1f, coinMul = 1.15f, engine = Engine.V8, perkText = "Siren: traffic ahead moves over. +15% coins." },
+            new CarDef { name = "Apex", price = 135000, body = CarArt.Super, defaultPaint = Pal.H("FDD835"), handling = 1.35f, nearMul = 2f, coinMul = 1.3f, engine = Engine.Sports, perkText = "Supercar: fastest steering, 2x near misses, +30% coins." },
         };
 
         public static readonly Color[] Paints =

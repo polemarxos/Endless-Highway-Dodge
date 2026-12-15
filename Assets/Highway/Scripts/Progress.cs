@@ -23,7 +23,7 @@ namespace Highway
         /// <summary>Price of the next level: dearer for dearer cars.</summary>
         public static int Cost(int car, int level)
         {
-            float b = 200f + Cars.All[car].price * 0.06f;
+            float b = 200f + Cars.All[car].price * 0.02f; // car prices were tripled in 0.6.3; tuning costs stay as before
             return Mathf.RoundToInt(b * Mathf.Pow(level + 1, 1.35f) / 10f) * 10;
         }
 
