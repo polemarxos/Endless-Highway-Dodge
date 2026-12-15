@@ -406,6 +406,8 @@ namespace Highway
             Sfx.I.Play("click");
         }
 
+        bool worldNightOn;
+
         void ClearRun()
         {
             Time.timeScale = 1f;
@@ -830,7 +832,7 @@ namespace Highway
             var c = cars[cars.Count - 1];
             c.spd = OncomingSpeed; c.oncoming = true;
             c.t.rotation = Quaternion.Euler(0, 180f, 0);
-            c.glow.SetActive(true);
+            c.glow.SetActive(nightOn); // lights only at night or in tunnels, like everyone else
             lastRow[0].Add(c);
         }
 
@@ -1149,11 +1151,14 @@ namespace Highway
         {
             daylight = instant ? d : Mathf.MoveTowards(daylight, d, Time.deltaTime * 0.5f);
             if (Visuals.I != null) Visuals.I.SetTime(daylight, rainK);
-            bool night = daylight < 0.45f || tunnelK > 0.5f;
+            // lights on at night, and from a little before a tunnel (so the cars inside show their lights)
+            bool tunnelNear = tunnelK > 0.3f || world.TunnelK(35f) > 0.3f || world.TunnelK(70f) > 0.3f || world.TunnelK(105f) > 0.3f;
+            bool night = daylight < 0.45f || tunnelNear;          // car lights
+            bool worldNight = daylight < 0.45f || tunnelK > 0.5f;  // street lamps (not in daylight before a tunnel)
+            if (worldNight != worldNightOn || instant) { worldNightOn = worldNight; world.SetNight(worldNight); }
             if (night != nightOn || instant)
             {
                 nightOn = night;
-                world.SetNight(night);
                 playerGlow.SetActive(night);
                 foreach (var c in cars) c.glow.SetActive(night);
             }
@@ -1185,7 +1190,7 @@ namespace Highway
                 cam.transform.position = player.transform.TransformPoint(eyePos) + buzz + jitter * 0.3f;
                 cam.transform.rotation = Quaternion.Euler(4f, yaw * 0.85f, tiltZ * 0.5f);
                 cam.nearClipPlane = 0.05f;
-                float fovF = 70f + sp01 * 5f + (nitroT > 0f ? 8f : 0f);
+                float fovF = 80f + sp01 * 4f + (nitroT > 0f ? 7f : 0f);
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovF, dt * 3f);
                 steering.localRotation = Quaternion.Euler(-24f, 0, -yaw * 9f);
                 return;
@@ -1196,10 +1201,10 @@ namespace Highway
             Vector3 look = new Vector3(px * 0.72f, 1.0f, 12f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, dt * 6f) + jitter;
             cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(look - cam.transform.position), dt * 8f);
-            // keep at least ~32 degrees across, however tall the screen
+            // a wide view: at least ~40 degrees across, however tall the screen
             float aspect = Mathf.Max(0.3f, cam.aspect);
-            float minV = 2f * Mathf.Atan(Mathf.Tan(16f * Mathf.Deg2Rad) / aspect) * Mathf.Rad2Deg;
-            float fov = Mathf.Clamp(Mathf.Max(58f, minV), 58f, 70f) + sp01 * 6f + (nitroT > 0f ? 12f : 0f);
+            float minV = 2f * Mathf.Atan(Mathf.Tan(20f * Mathf.Deg2Rad) / aspect) * Mathf.Rad2Deg;
+            float fov = Mathf.Clamp(Mathf.Max(64f, minV), 64f, 80f) + sp01 * 5f + (nitroT > 0f ? 10f : 0f);
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, dt * 3f);
         }
 

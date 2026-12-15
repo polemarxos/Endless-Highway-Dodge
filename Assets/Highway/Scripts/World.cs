@@ -128,7 +128,10 @@ namespace Highway
             }
             p.t.GetComponent<MeshFilter>().sharedMesh = m;
             p.glow.GetComponent<MeshFilter>().sharedMesh = glows[key];
-            p.glow.SetActive(night || kind == Kind.Tunnel || kind == Kind.TunnelIn || kind == Kind.TunnelOut);
+            bool tunnel = kind == Kind.Tunnel || kind == Kind.TunnelIn || kind == Kind.TunnelOut;
+            p.glow.SetActive(night || tunnel);
+            // tunnels cast no sun shadow: otherwise the tunnel mouth is a black hole and the cars inside can't be seen
+            p.t.GetComponent<MeshRenderer>().shadowCastingMode = tunnel ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
         }
 
         /// <summary>Scrolls the road by dz metres.</summary>

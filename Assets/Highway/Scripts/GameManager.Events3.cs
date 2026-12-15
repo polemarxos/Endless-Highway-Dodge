@@ -54,7 +54,7 @@ namespace Highway
             c.half = CarArt.HalfSize(CarArt.Super);
             c.t.GetComponent<MeshFilter>().sharedMesh = rivalMesh;
             c.glow.GetComponent<MeshFilter>().sharedMesh = rivalGlowMesh;
-            c.glow.SetActive(true);
+            c.glow.SetActive(nightOn);
             c.brake.SetActive(false); c.indL.SetActive(false); c.indR.SetActive(false);
             c.spd = speed + 8f;
             rival = c;
