@@ -23,7 +23,7 @@ namespace Highway
         void Start()
         {
             // the title screen shows where you are on the road trip
-            world.ResetRoad(Random.Range(1, 100000), Save.TotalMeters);
+            world.ResetRoad(Random.Range(1, 100000), Trip.Mine);
             Visuals.I.SnapRegion(world.RegionAt(0f));
             string dir = ShotsDir();
             if (dir == null) return;
@@ -110,6 +110,11 @@ namespace Highway
             Save.Coins = Mathf.Max(Save.Coins, 4250);
             Save.Tutorial = true;
             Save.CamMode = 0;
+            Festival.Force = Fest.None;   // store pictures without seasonal decorations
+            // a profile partway along the road trip, with a few souvenirs
+            Prefs.SetInt("trip_v2", 1); Prefs.SetInt("trip_pos", 3); Prefs.SetInt("trip_dir", 0);
+            for (int i = 0; i <= 3; i++) { Prefs.SetInt("souv_" + i, 1); Prefs.SetInt("trip_" + i, 1); }
+            world.ResetRoad(Random.Range(1, 100000), Trip.Mine);
             RefreshPlayerCar(Save.Car);
 
             yield return Frames(100);
@@ -135,7 +140,7 @@ namespace Highway
             yield return Capture(dir, "5.jpg");                 // road trip map
 
             // a tunnel seen from outside: start a little before a border between two places
-            shotStartM = Regions.StartM(Region.OldMill) - 330;
+            shotRoute = Trip.From(1, 0); shotStartM = (int)shotRoute.Start[1] - 330;
             StartRun();
             for (int f = 0; f < 900 && world.TunnelK(70f) < 0.5f; f++) { fuel = tank; dailyDay = 0; Autopilot(); yield return null; }
             yield return Frames(4, true);
@@ -145,14 +150,40 @@ namespace Highway
             // every place on the road trip
             for (int rg = 0; rg < Regions.Count; rg++)
             {
-                shotStartM = Regions.StartM((Region)rg) + 400;
+                shotRoute = Trip.From(rg, 0); shotStartM = 400;
                 StartRun();
                 yield return Frames(150, true);
                 yield return CleanFrame();
                 yield return Capture(dir, "place" + rg + ".jpg");
                 GoTitle();
             }
-            shotStartM = -1;
+            shotStartM = -1; shotRoute = null;
+
+            // the souvenir shelf and the Legend car
+            screen = Screen2.Shelf;
+            yield return Frames(20);
+            yield return Capture(dir, "shelf.jpg");
+            screen = Screen2.Garage; garageTab = 1; previewCar = Cars.LegendCar;
+            RefreshPlayerCar(Cars.LegendCar);
+            yield return Frames(40);
+            yield return Capture(dir, "legend.jpg");
+            previewCar = -1; RefreshPlayerCar(Save.Car); screen = Screen2.Title;
+
+            // every seasonal event, each in a fitting place
+            Region[] at = { Region.HomeTown, Region.FrostPeak, Region.HomeTown, Region.Lakeside, Region.OldMill, Region.HarbourCity, Region.GoldCoast };
+            for (int f = 1; f <= 6; f++)
+            {
+                Festival.Force = (Fest)f;
+                shotRoute = Trip.From((int)at[f], 0); shotStartM = 400;
+                StartRun();
+                yield return Frames(150, true);
+                yield return CleanFrame();
+                yield return Capture(dir, "fest" + f + ".jpg");
+                GoTitle();
+            }
+            yield return Frames(20);
+            yield return Capture(dir, "festtitle.jpg");          // the event banner on the title screen
+            shotStartM = -1; shotRoute = null; Festival.Force = Fest.None;
 
             Debug.Log("[Highway] Screenshots done");
             Application.Quit();

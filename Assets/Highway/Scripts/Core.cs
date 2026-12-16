@@ -64,7 +64,12 @@ namespace Highway
             new CarDef { name = "Ranger", price = 60000, body = CarArt.Suv, defaultPaint = Pal.H("2E7D32"), tankMul = 1.35f, saves = 1, handling = 0.95f, engine = Engine.Diesel, perkText = "Big SUV: 35% bigger tank, survives one crash." },
             new CarDef { name = "Interceptor", price = 90000, body = CarArt.Interceptor, defaultPaint = Pal.H("F5F5F5"), siren = true, handling = 1.1f, coinMul = 1.15f, engine = Engine.V8, perkText = "Siren: traffic ahead moves over. +15% coins." },
             new CarDef { name = "Apex", price = 135000, body = CarArt.Super, defaultPaint = Pal.H("FDD835"), handling = 1.35f, nearMul = 2f, coinMul = 1.3f, engine = Engine.Sports, perkText = "Supercar: fastest steering, 2x near misses, +30% coins." },
+            // the legendary car: never for sale, yours when you finish the road trip
+            new CarDef { name = "Legend", price = -1, body = CarArt.Super, defaultPaint = Pal.H("B8860B"), handling = 1.4f, nearMul = 2f, coinMul = 1.4f, nitroMul = 1.5f, tankMul = 1.25f, saves = 1, engine = Engine.V8, perkText = "Road trip legend: +40% coins, 2x near misses, survives one crash." },
         };
+        /// <summary>Cars in the normal rotation (the daily challenge never picks the Legend).</summary>
+        public const int Regular = 9;
+        public const int LegendCar = 9;
 
         public static readonly Color[] Paints =
         {
@@ -73,7 +78,13 @@ namespace Highway
             Pal.H("8D6E63"), Pal.H("607D8B"),
             // road trip exclusives (indices 12..18): earned on the map, not bought
             Pal.H("1B5E20"), Pal.H("F8F4EC"), Pal.H("E8542E"), Pal.H("7FD3F7"), Pal.H("FF2D95"), Pal.H("D4AF37"), Pal.H("3A3F4B"),
+            // prestige (19, 20): finished road trips
+            Pal.H("C9A227"), Pal.H("1B2233"),
+            // seasonal events (21..26): Christmas, Easter, Valentine's, Halloween, Chinese New Year, summer
+            Pal.H("B3121F"), Pal.H("D81B1B"), Pal.H("FF5AA5"), Pal.H("FF7A1A"), Pal.H("E0B000"), Pal.H("00B4D8"),
         };
+        public const int FirstPrestigePaint = 19, FirstEventPaint = 21;
+        public static string SpecialPaintHint(int p) => p >= FirstEventPaint ? "Seasonal event reward" : p >= FirstPrestigePaint ? "Prestige: finish more road trips" : "Earned on the road trip map";
         public const int PaintPrice = 150;
         public const int FirstMapPaint = 12;
         public static bool IsMapPaint(int p) => p >= FirstMapPaint;
@@ -82,7 +93,7 @@ namespace Highway
         public static readonly Color[] Signature =
         {
             Pal.H("C62828"), Pal.H("FFB300"), Pal.H("0D47A1"), Pal.H("FF3D00"), Pal.H("00BFA5"),
-            Pal.H("4A148C"), Pal.H("33691E"), Pal.H("263238"), Pal.H("FFEA00"),
+            Pal.H("4A148C"), Pal.H("33691E"), Pal.H("263238"), Pal.H("FFEA00"), Pal.H("E8C547"),
         };
     }
 
@@ -331,9 +342,10 @@ namespace Highway
         public static Rule TodayRule => (Rule)(DayNo % 10);
         public static Goal TodayGoal => GoalOf[(int)TodayRule];
         public static int Target => TargetOf[(int)TodayRule];
-        public static int Car => (DayNo * 7 + 3) % Cars.All.Length;
+        public static int Car => (DayNo * 7 + 3) % Cars.Regular;
+        /// <summary>The place the daily starts in (a different one each day).</summary>
+        public static int Place => DayNo % Regions.Count;
         /// <summary>Where on the road trip the daily is driven (a different place each day, the same for everyone).</summary>
-        public static int StartMetres => RoadTrip.Stops[DayNo % RoadTrip.Stops.Length].km * 1000 + 300;
 
         public static string GoalText(int target)
         {

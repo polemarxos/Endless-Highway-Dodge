@@ -190,6 +190,26 @@ namespace Highway
                         U(Box(p, V(0.5f, 0.72f), V(0.025f, 0.08f)), U(Box(p, V(0.5f, 0.45f), V(0.035f, 0.1f)), Box(p, V(0.5f, 0.17f), V(0.045f, 0.07f))))), 1f);
                 case "hand":
                     return p => U(Circle(p, V(0.5f, 0.5f), 0.12f), Ring(p, V(0.5f, 0.5f), 0.3f, 0.03f));
+                // souvenirs (one per road trip place)
+                case "house": return p => U(Poly(p, new[] { V(0.12f, 0.5f), V(0.5f, 0.86f), V(0.88f, 0.5f) }), Sub(Box(p, V(0.5f, 0.33f), V(0.28f, 0.2f)), Box(p, V(0.5f, 0.24f), V(0.07f, 0.11f))));
+                case "float": return p => U(U(Circle(p, V(0.5f, 0.46f), 0.24f), Seg(p, V(0.5f, 0.7f), V(0.5f, 0.9f), 0.04f)), Seg(p, V(0.5f, 0.22f), V(0.5f, 0.08f), 0.04f));
+                case "mill": return p => U(U(Poly(p, new[] { V(0.38f, 0.08f), V(0.62f, 0.08f), V(0.56f, 0.5f), V(0.44f, 0.5f) }), Seg(p, V(0.2f, 0.82f), V(0.8f, 0.22f), 0.05f)), Seg(p, V(0.2f, 0.22f), V(0.8f, 0.82f), 0.05f));
+                case "anchor": return p => U(U(U(Ring(p, V(0.5f, 0.8f), 0.08f, 0.035f), Seg(p, V(0.5f, 0.72f), V(0.5f, 0.18f), 0.05f)), Seg(p, V(0.3f, 0.6f), V(0.7f, 0.6f), 0.045f)),
+                    Sub(Ring(p, V(0.5f, 0.42f), 0.3f, 0.045f), Box(p, V(0.5f, 0.7f), V(0.5f, 0.28f))));
+                case "cactus": return p => U(U(Seg(p, V(0.5f, 0.1f), V(0.5f, 0.85f), 0.1f), U(Seg(p, V(0.28f, 0.45f), V(0.28f, 0.68f), 0.07f), Seg(p, V(0.28f, 0.45f), V(0.45f, 0.45f), 0.07f))),
+                    U(Seg(p, V(0.72f, 0.55f), V(0.72f, 0.78f), 0.07f), Seg(p, V(0.72f, 0.55f), V(0.55f, 0.55f), 0.07f)));
+                case "globe": return p => U(Sub(Circle(p, V(0.5f, 0.56f), 0.32f), Circle(p, V(0.5f, 0.56f), 0.25f)), U(Box(p, V(0.5f, 0.15f), V(0.3f, 0.07f), 0.03f), Circle(p, V(0.5f, 0.5f), 0.08f)));
+                case "shell": return p => Sub(Poly(p, new[] { V(0.5f, 0.12f), V(0.1f, 0.62f), V(0.3f, 0.86f), V(0.5f, 0.9f), V(0.7f, 0.86f), V(0.9f, 0.62f) }),
+                    U(U(Seg(p, V(0.5f, 0.2f), V(0.5f, 0.86f), 0.02f), Seg(p, V(0.5f, 0.2f), V(0.28f, 0.8f), 0.02f)), Seg(p, V(0.5f, 0.2f), V(0.72f, 0.8f), 0.02f)));
+                case "sign": return p => U(Box(p, V(0.5f, 0.66f), V(0.36f, 0.2f), 0.04f), Box(p, V(0.5f, 0.28f), V(0.05f, 0.22f)));
+                // seasonal events and prestige
+                case "heart": return p => U(U(Circle(p, V(0.34f, 0.62f), 0.19f), Circle(p, V(0.66f, 0.62f), 0.19f)), Poly(p, new[] { V(0.16f, 0.58f), V(0.84f, 0.58f), V(0.5f, 0.14f) }));
+                case "pumpkin": return p => U(U(Circle(p, V(0.36f, 0.42f), 0.24f), U(Circle(p, V(0.64f, 0.42f), 0.24f), Circle(p, V(0.5f, 0.42f), 0.26f))), Seg(p, V(0.5f, 0.66f), V(0.56f, 0.86f), 0.05f));
+                case "egg": return p => (new Vector2((p.x - 0.5f) / 0.3f, (p.y - 0.47f) / (p.y > 0.47f ? 0.4f : 0.34f))).magnitude * 0.3f - 0.3f;
+                case "tree": return p => U(Poly(p, new[] { V(0.5f, 0.92f), V(0.16f, 0.28f), V(0.84f, 0.28f) }), Box(p, V(0.5f, 0.17f), V(0.07f, 0.11f)));
+                case "lantern": return p => U(U(Circle(p, V(0.5f, 0.5f), 0.28f), Box(p, V(0.5f, 0.82f), V(0.14f, 0.05f))), Box(p, V(0.5f, 0.18f), V(0.14f, 0.05f)));
+                case "sun": return p => { float d = Circle(p, V(0.5f, 0.5f), 0.2f); for (int k = 0; k < 8; k++) { float a = k * Mathf.PI / 4f; d = U(d, Seg(p, V(0.5f + Mathf.Cos(a) * 0.3f, 0.5f + Mathf.Sin(a) * 0.3f), V(0.5f + Mathf.Cos(a) * 0.42f, 0.5f + Mathf.Sin(a) * 0.42f), 0.04f)); } return d; };
+                case "crown": return p => Poly(p, new[] { V(0.14f, 0.22f), V(0.86f, 0.22f), V(0.9f, 0.74f), V(0.68f, 0.5f), V(0.5f, 0.8f), V(0.32f, 0.5f), V(0.1f, 0.74f) });
                 case "glow":
                     return p => Circle(p, V(0.5f, 0.5f), 0.02f) + 0.4f * Mathf.SmoothStep(0, 1, (p - V(0.5f, 0.5f)).magnitude * 2f);
             }

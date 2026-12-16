@@ -75,7 +75,7 @@ namespace Highway
                 case "maxed": { int n = 0; for (int i = 0; i < 6; i++) if (Save.Level((Up)i) >= Upgrades.Max) n++; return n; }
                 case "missions": return Missions.Done;
                 case "streak": return Prefs.GetInt("daily_streak", 0);
-                case "trip": return RoadTrip.Reached >= RoadTrip.Stops.Length - 1 ? 1 : 0;
+                case "trip": return Trip.Laps >= 1 ? 1 : 0;
                 case "mastery": { int b = 0; for (int i = 0; i < Cars.All.Length; i++) b = Mathf.Max(b, Mastery.Level(i)); return b; }
                 default: return Stats.Get(key);
             }

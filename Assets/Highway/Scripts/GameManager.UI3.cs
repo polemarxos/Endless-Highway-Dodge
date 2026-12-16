@@ -7,6 +7,18 @@ namespace Highway
     public partial class GameManager
     {
         int ranksTab;
+
+        /// <summary>Profile badges after a name: prestige stars and a Legend crown.</summary>
+        void Badges(Rect r, int prestige, bool legend)
+        {
+            float x = r.x;
+            if (legend) { Icon(new Rect(x, r.y, r.height, r.height), "crown", Gold); x += r.height + 6; }
+            if (prestige > 0)
+            {
+                Icon(new Rect(x, r.y + 1, r.height - 2, r.height - 2), "star", Gold);
+                Txt(new Rect(x + r.height, r.y, 60, r.height), prestige.ToString(), 20, Gold, TextAnchor.MiddleLeft, F.Bold, 0f);
+            }
+        }
         bool mapCentre = true;
         bool friendsOnly;
 
@@ -17,7 +29,7 @@ namespace Highway
             Fill(new Rect(0, 0, VW, VH), new Color(0.02f, 0.03f, 0.05f, 0.6f));
             Header("RANKS", () => screen = Screen2.Title);
             float y = TopInset + 130;
-            ranksTab = Segmented(new Rect(24, y, VW - 48, 76), new[] { "TODAY", "WEEK", "ALL TIME" }, ranksTab);
+            ranksTab = Segmented(new Rect(24, y, VW - 48, 76), new[] { "TODAY", "WEEKLY ROUTE", "ALL TIME" }, ranksTab);
             y += 92;
 
             // what this board is
@@ -31,7 +43,15 @@ namespace Highway
                 if (Btn(new Rect(info.xMax - 220, info.y + 40, 196, 72), "PLAY", Primary, "play", 28, true, 20)) StartDaily();
             }
             else
-                Txt(new Rect(info.x + 24, info.y, info.width - 48, info.height), ranksTab == 1 ? "Best distance this week (normal runs). Resets every Monday." : "Best distance ever.", 22, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
+            {
+                if (ranksTab == 1)
+                {
+                    Txt(new Rect(info.x + 24, info.y + 4, info.width - 260, 40), WeeklyRouteText, 20, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+                    Txt(new Rect(info.x + 24, info.y + 40, info.width - 260, 40), "This week's route, same for everyone. New every Monday.", 18, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
+                    if (Btn(new Rect(info.xMax - 220, info.y + 10, 196, 64), "PLAY", Primary, "play", 26, true, 18)) StartWeekly();
+                }
+                else Txt(new Rect(info.x + 24, info.y, info.width - 48, info.height), "Best distance ever.", 22, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
+            }
             y = info.yMax + 16;
 
             // friends filter and list
@@ -71,6 +91,7 @@ namespace Highway
                     if (GUI.Button(star, GUIContent.none, GUIStyle.none) && !dragged) { Friends.Toggle(e.id); Sfx.I.Play("click"); Toast(fr ? e.name + " removed from friends" : e.name + " added to friends"); }
                 }
                 Txt(new Rect(r.x + 122, r.y + 4, r.width - 330, 40), e.name, 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+                Badges(new Rect(r.x + 122 + Mathf.Min(r.width - 330, St(26, TextAnchor.MiddleLeft, F.Bold).CalcSize(new GUIContent(e.name)).x) + 10, r.y + 10, 160, 28), e.prestige, e.legend);
                 Txt(new Rect(r.x + 122, r.y + 38, r.width - 330, 30), Cars.All[e.car].name + (e.mine ? "  ·  you" : ""), 18, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
                 Txt(new Rect(r.xMax - 210, r.y, 196, r.height), Score(e, ranksTab).ToString("N0") + " m", 28, Color.white, TextAnchor.MiddleRight, F.Bold, 0f);
             }
@@ -81,70 +102,93 @@ namespace Highway
 
         void MapUI()
         {
-            Fill(new Rect(0, 0, VW, VH), new Color(0.03f, 0.05f, 0.04f, 0.75f));
+            Fill(new Rect(0, 0, VW, VH), new Color(0.03f, 0.05f, 0.04f, 0.78f));
             Header("ROAD TRIP", () => screen = Screen2.Title);
-            float km = RoadTrip.Km;
-            int reached = RoadTrip.Reached;
-            float y0 = TopInset + 130;
-            Txt(new Rect(30, y0, VW - 60, 44), km.ToString("0.0") + " KM DRIVEN", 32, Color.white, TextAnchor.MiddleLeft, F.Title);
-            if (reached < RoadTrip.Stops.Length - 1)
+            int pos = Trip.Pos, dir = Trip.Dir, laps = Trip.Laps;
+            float y = TopInset + 126;
+            // lap and direction
+            string lap = (dir == 0 ? "HOME TOWN  >  END OF THE ROAD" : "END OF THE ROAD  >  HOME TOWN") + (laps > 0 ? "  ·  PRESTIGE " + laps : "");
+            Txt(new Rect(30, y, VW - 60, 34), lap, 20, Gold, TextAnchor.MiddleLeft, F.Bold, 0f);
+            y += 40;
+
+            // the next leg
+            var card = new Rect(24, y, VW - 48, 176);
+            Panel(card, 24);
+            var nx = Trip.Next;
+            if (nx.HasValue)
             {
-                var nx = RoadTrip.Stops[reached + 1];
-                Txt(new Rect(30, y0 + 44, VW - 60, 34), (nx.km - km).ToString("0.0") + " km to " + nx.name, 22, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
+                float len = Trip.LegLength, best = Mathf.Min(Trip.LegBest, len);
+                Txt(new Rect(card.x + 24, card.y + 10, card.width - 260, 44), "NEXT: " + Regions.Name(nx.Value).ToUpper(), 30, Color.white, TextAnchor.MiddleLeft, F.Title, 0f);
+                Txt(new Rect(card.x + 24, card.y + 54, card.width - 260, 34), "Drive " + (len / 1000f).ToString("0.#") + " km in one run from " + Regions.Name(Trip.Current), 21, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
+                Bar(new Rect(card.x + 24, card.y + 104, card.width - 290, 16), best / len, Primary, new Color(1, 1, 1, 0.1f));
+                Txt(new Rect(card.x + 24, card.y + 124, card.width - 260, 36), "Best try: " + (best / 1000f).ToString("0.0") + " km", 20, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
+                if (Btn(new Rect(card.xMax - 220, card.y + 52, 196, 76), "DRIVE", Primary, "play", 30, true, 20)) StartRun();
             }
-            var area = new Rect(24, y0 + 96, VW - 48, VH - y0 - 116 - BotInset);
+            y += 190;
+
+            // souvenirs and the weekly route
+            var sv = new Rect(24, y, 300, 84);
+            if (Btn(sv, "", Pal.H("6D4C2F"), null, 22, true, 20)) screen = Screen2.Shelf;
+            Icon(new Rect(sv.x + 18, sv.y + 20, 44, 44), "gift", Gold);
+            Txt(new Rect(sv.x + 72, sv.y + 6, 220, 40), "SOUVENIRS", 24, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+            Txt(new Rect(sv.x + 72, sv.y + 42, 220, 30), Trip.SouvenirCount + " / " + Regions.Count, 20, Gold, TextAnchor.MiddleLeft, F.Bold, 0f);
+            var wk = new Rect(sv.xMax + 12, y, VW - 48 - 312, 84);
+            if (Btn(wk, "", Pal.H("1E5AA8"), null, 22, true, 20)) StartWeekly();
+            Txt(new Rect(wk.x + 18, wk.y + 6, wk.width - 36, 40), "WEEKLY ROUTE  ·  PLAY", 22, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+            Txt(new Rect(wk.x + 18, wk.y + 42, wk.width - 36, 30), WeeklyRouteText + (Week.Best > 0 ? "  ·  best " + Week.Best.ToString("N0") + " m" : ""), 16, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleLeft, F.Semi, 0f);
+            y += 100;
+
+            // the route: Home Town at the bottom, the End of the Road at the top
+            var area = new Rect(24, y, VW - 48, VH - y - 20 - BotInset);
             Panel(area, 26);
             var inner = new Rect(area.x + 6, area.y + 6, area.width - 12, area.height - 12);
-            int n = RoadTrip.Stops.Length;
-            float step = 210f, H = n * step + 40f;
-            float pos = 0f;
-            for (int i = 0; i < n - 1; i++)
-                if (km >= RoadTrip.Stops[i].km) pos = i + Mathf.Clamp01((km - RoadTrip.Stops[i].km) / (RoadTrip.Stops[i + 1].km - RoadTrip.Stops[i].km));
-            if (mapCentre) { scrolls["map"] = H - 70f - pos * step - inner.height * 0.62f; mapCentre = false; } // open at "you are here"
+            int n = Regions.Count;
+            float step = 200f, H = n * step + 40f;
+            int curPlace = Trip.PlaceAt(pos, dir);
+            if (mapCentre) { scrolls["map"] = H - 70f - curPlace * step - inner.height * 0.55f; mapCentre = false; }
             float oy = BeginScroll("map", inner, H);
-            // the route winds bottom (home) to top (end of the road)
             Vector2 P(int i) => new Vector2(inner.width * 0.5f + Mathf.Sin(i * 1.3f) * inner.width * 0.22f, oy + H - 70f - i * step);
+            bool Reached(int i) => laps > 0 || (dir == 0 ? i <= pos : i >= n - 1 - pos);
             for (int i = 0; i < n - 1; i++)
             {
                 Vector2 a = P(i), b = P(i + 1);
-                float segK = Mathf.Clamp01((km - RoadTrip.Stops[i].km) / Mathf.Max(0.01f, RoadTrip.Stops[i + 1].km - RoadTrip.Stops[i].km));
+                bool done = Reached(i) && Reached(i + 1);
                 for (int d = 0; d <= 24; d++)
                 {
                     float t = d / 24f;
                     Vector2 q = Vector2.Lerp(a, b, t) + new Vector2(Mathf.Sin(t * Mathf.PI) * 30f * (i % 2 == 0 ? 1 : -1), 0);
-                    bool done = t <= segK;
                     RR(new Rect(q.x - 6, q.y - 6, 12, 12), done ? Primary : new Color(1, 1, 1, 0.18f), 6);
                 }
+                // leg length
+                Vector2 mid = (a + b) * 0.5f + new Vector2((i % 2 == 0 ? 1 : -1) * 70f, 0);
+                Txt(new Rect(mid.x - 60, mid.y - 16, 120, 32), (Trip.Legs[i] / 1000f).ToString("0.#") + " km", 18, Muted, TextAnchor.MiddleCenter, F.Bold, 0.4f);
             }
             for (int i = 0; i < n; i++)
             {
-                var st = RoadTrip.Stops[i];
                 Vector2 c = P(i);
-                bool got = km >= st.km;
+                bool got = Reached(i);
                 var pin = new Rect(c.x - 34, c.y - 34, 68, 68);
                 RR(pin, got ? Gold : new Color(1, 1, 1, 0.12f), 34);
                 RRLine(pin, got ? Color.white : new Color(1, 1, 1, 0.25f), 34, 3f);
-                Icon(new Rect(c.x - 18, c.y - 18, 36, 36), got ? (i == 0 ? "car" : "flag") : "lock", got ? Color.black : Muted);
+                Icon(new Rect(c.x - 18, c.y - 18, 36, 36), got ? "flag" : "lock", got ? Color.black : Muted);
                 bool right = c.x < inner.width * 0.5f;
+                var st = RoadTrip.Stops[i];
                 var lab = new Rect(right ? c.x + 46 : c.x - 46 - 300, c.y - 46, 300, 96);
                 var al = right ? TextAnchor.UpperLeft : TextAnchor.UpperRight;
-                // a dark chip behind the label so the route never runs through the text
-                string l2 = st.km + " km" + (st.coins > 0 ? "  ·  +" + st.coins + " coins" : "");
+                string l2 = st.coins > 0 ? "+" + st.coins + " coins" + (RoadTrip.Claimed(i) ? "  ·  claimed" : "") : "start";
                 float tw = Mathf.Max(St(26, al, F.Bold).CalcSize(new GUIContent(st.name.ToUpper())).x,
                            Mathf.Max(St(19, al, F.Semi).CalcSize(new GUIContent(l2)).x, St(18, al, F.Semi).CalcSize(new GUIContent(st.blurb)).x));
                 tw = Mathf.Min(tw, lab.width) + 24f;
                 RR(new Rect(right ? lab.x - 12f : lab.xMax - tw + 12f, lab.y - 6f, tw, lab.height + 2f), new Color(0.06f, 0.07f, 0.1f, 0.94f), 14);
                 Txt(new Rect(lab.x, lab.y, lab.width, 36), st.name.ToUpper(), 26, got ? Color.white : Muted, al, F.Bold, 0.4f);
-                Txt(new Rect(lab.x, lab.y + 32, lab.width, 30), st.km + " km" + (st.coins > 0 ? "  ·  +" + st.coins + " coins" : ""), 19, got ? Gold : Muted, al, F.Semi, 0f);
+                Txt(new Rect(lab.x, lab.y + 32, lab.width, 30), l2, 19, got ? Gold : Muted, al, F.Semi, 0f);
                 Txt(new Rect(lab.x, lab.y + 58, lab.width, 30), st.blurb, 18, Muted, al, F.Semi, 0f);
             }
             // you are here
-            int pi = Mathf.Min(Mathf.FloorToInt(pos), n - 2);
-            float pt = pos - pi;
-            Vector2 me = Vector2.Lerp(P(pi), P(pi + 1), pt) + new Vector2(Mathf.Sin(pt * Mathf.PI) * 30f * (pi % 2 == 0 ? 1 : -1), 0);
+            Vector2 me = P(curPlace);
             float bob = Mathf.Sin(Time.time * 4f) * 4f;
-            RR(new Rect(me.x - 26, me.y - 26 + bob, 52, 52), Primary, 26);
-            Icon(new Rect(me.x - 16, me.y - 16 + bob, 32, 32), "car", Color.white);
+            RR(new Rect(me.x - 26 + 44, me.y - 26 + bob, 52, 52), Primary, 26);
+            Icon(new Rect(me.x - 16 + 44, me.y - 16 + bob, 32, 32), "car", Color.white);
             EndScroll(inner, "map", H);
         }
 

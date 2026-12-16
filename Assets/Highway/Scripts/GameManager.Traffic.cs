@@ -486,8 +486,7 @@ namespace Highway
                 if (rg != lastRegion)
                 {
                     lastRegion = rg;
-                    Sfx.I.Play("mission", 0.7f);
-                    ShowEvent("WELCOME TO " + Regions.Name(rg).ToUpper(), 3.5f);
+                    OnPlaceReached(rg);
                 }
             }
             bool tun = world.TunnelK(0f) > 0.5f;

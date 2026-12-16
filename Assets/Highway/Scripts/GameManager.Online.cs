@@ -16,7 +16,8 @@ namespace Highway
         public class LbEntry
         {
             public string id, name, dayKey, weekKey, prevKey;
-            public int car, best, day, week, prev;
+            public int car, best, day, week, prev, prestige;
+            public bool legend;
             public bool mine;
         }
 
@@ -58,7 +59,7 @@ namespace Highway
             var e = new LbEntry
             {
                 id = id, name = J(text, "n"), car = Mathf.Clamp(JI(text, "c"), 0, Cars.All.Length - 1), best = JI(text, "b"),
-                dayKey = J(text, "dk"), day = JI(text, "ds"), weekKey = J(text, "wk"), week = JI(text, "ws"), prevKey = J(text, "pk"), prev = JI(text, "ps"), mine = id == Save.DriverId,
+                dayKey = J(text, "dk"), day = JI(text, "ds"), weekKey = J(text, "wk"), week = JI(text, "ws"), prevKey = J(text, "pk"), prev = JI(text, "ps"), prestige = JI(text, "pr"), legend = JI(text, "lg") == 1, mine = id == Save.DriverId,
             };
             if (string.IsNullOrEmpty(e.name)) e.name = "Driver";
             board[id] = e;
@@ -72,9 +73,10 @@ namespace Highway
             pendingLb = "{\"n\":\"" + name + "\",\"c\":" + RunCar + ",\"b\":" + Save.Best +
                         ",\"dk\":\"" + (Daily.Played ? Daily.Key : "") + "\",\"ds\":" + Daily.Best +
                         ",\"wk\":\"" + Week.Key + "\",\"ws\":" + Week.Best +
-                        ",\"pk\":\"" + Daily.PrevKey + "\",\"ps\":" + Daily.PrevBest + "}";
+                        ",\"pk\":\"" + Daily.PrevKey + "\",\"ps\":" + Daily.PrevBest +
+                        ",\"pr\":" + Trip.Laps + ",\"lg\":" + (Save.Owned(Cars.LegendCar) ? 1 : 0) + "}";
             // show my own entry straight away
-            board[Save.DriverId] = new LbEntry { id = Save.DriverId, name = DriverLabel, car = RunCar, best = Save.Best, dayKey = Daily.Played ? Daily.Key : "", day = Daily.Best, weekKey = Week.Key, week = Week.Best, mine = true };
+            board[Save.DriverId] = new LbEntry { id = Save.DriverId, name = DriverLabel, car = RunCar, best = Save.Best, dayKey = Daily.Played ? Daily.Key : "", day = Daily.Best, weekKey = Week.Key, week = Week.Best, mine = true, prestige = Trip.Laps, legend = Save.Owned(Cars.LegendCar) };
             EnsureNet();
         }
 
@@ -108,7 +110,7 @@ namespace Highway
                 Daily.Submit(m, DailyGoalValue);
                 if (!dailyGoalHit && !Daily.Done) Toast("Daily goal: " + Daily.GoalShort(DailyGoalValue) + ". Try again!");
             }
-            else Week.Submit(m);
+            else if (weekly) Week.Submit(m); // the weekly board is the weekly route
 
             int lvl = Mastery.Add(RunCar, m);
             if (lvl > 0)
@@ -116,7 +118,9 @@ namespace Highway
                 string reward = lvl == 5 ? "  ·  signature paint unlocked" : lvl == Mastery.MaxLevel ? "  ·  chrome rims + 1000 coins" : "";
                 Toast(Cars.All[RunCar].name + " mastery level " + lvl + reward);
             }
-            foreach (var stop in RoadTrip.ClaimNew()) Toast("Road trip: reached " + stop + "!");
+            if (tripRun) Trip.SubmitLeg(LegProgress);
+            if (!testDrive && Festival.AddRun(m))
+                Toast(Festival.Name(Festival.Current) + " paint unlocked! Find it in LOOKS.");
             Stats.Add("escapes", runEscapes); Stats.Add("pits", runPits); Stats.Add("rivals", runRivals); Stats.Add("tolls", runTolls);
             SeasonXp(m / 10);
             PublishLb();

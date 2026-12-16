@@ -52,9 +52,10 @@ namespace Highway
             if (Btn(new Rect(20, top, 84, 84), "", Slate, "gear", 30, true, 24)) screen = Screen2.Settings;
             if (Save.Best > 0) Pill(new Rect(118, top + 10, 230, 64), Ink, "trophy", Gold, Save.Best.ToString("N0") + " m", 30, Color.white);
             CoinPill(new Rect(VW - 250, top + 10, 230, 64), Save.Coins);
+            FestivalPill(new Rect(20, top + 96, VW - 40, 54));
 
             // compact logo at the top, so the car shows in the middle of the screen
-            float ly = top + 100;
+            float ly = top + (Festival.Current != Fest.None ? 150 : 100);
             float slide = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(screenT * 2.5f));
             Txt(new Rect(0, ly, VW, 60), "ENDLESS", 46, new Color(Primary.r, Primary.g, Primary.b, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
             Txt(new Rect(0, ly + 46, VW, 90), "HIGHWAY DODGE", 64, new Color(1, 1, 1, slide), TextAnchor.MiddleCenter, F.Title, 0.6f);
@@ -206,6 +207,7 @@ namespace Highway
                 var b = new Rect(r.xMax - 196, r.y + 16, 184, 66);
                 if (Save.Car == i) { RR(b, new Color(1, 1, 1, 0.06f), 20); Txt(b, "IN USE", 26, Gold, TextAnchor.MiddleCenter, F.Bold, 0f); }
                 else if (Save.Owned(i)) { if (Btn(b, "SELECT", Blue, null, 28, true, 20)) { Save.Car = i; previewCar = i; RefreshPlayerCar(i); } }
+                else if (def.price < 0) { RR(b, new Color(1, 1, 1, 0.06f), 20); Txt(new Rect(b.x + 6, b.y, b.width - 12, b.height), "FINISH THE ROAD TRIP", 17, Gold, TextAnchor.MiddleCenter, F.Bold, 0f); }
                 else if (Btn(b, def.price.ToString("N0"), Green, "coin", 28, Save.Coins >= def.price, 20))
                 {
                     Save.Coins -= def.price; Save.Own(i); Save.Car = i; previewCar = i; RefreshPlayerCar(i); Sfx.I.Play("buy");
@@ -227,7 +229,7 @@ namespace Highway
         {
             int car = Save.Car;
             var area = new Rect(p.x + 8, p.y + 8, p.width - 16, p.height - 16);
-            const float H = 1760f;
+            const float H = 2020f;
             float oy = BeginScroll("looks", area, H);
             float w = area.width - 24, x = 12, y = oy + 10;
 
@@ -255,7 +257,7 @@ namespace Highway
                 {
                     if (owned) { Save.SetPaint(car, paint); RefreshPlayerCar(car); Sfx.I.Play("click"); }
                     else if (paint == -2) Toast("Signature paint: reach mastery level 5 with this car");
-                    else if (Cars.IsMapPaint(paint)) Toast("Earned on the road trip map");
+                    else if (Cars.IsMapPaint(paint)) Toast(Cars.SpecialPaintHint(paint));
                     else if (Buy(Cars.PaintPrice)) { Save.OwnPaint(paint); Save.SetPaint(car, paint); RefreshPlayerCar(car); }
                 }
             }
@@ -329,6 +331,11 @@ namespace Highway
                 RefreshPlayerCar(car);
             }
             y += 100;
+
+            // prestige looks (earned by finishing the road trip)
+            Section(ref y, x, w, "crown", "PRESTIGE LOOKS");
+            PrestigeToggle(ref y, x, w, "GOLD NUMBER PLATE", "prest_plate", "use_gold_plate", "Finish the road trip", car);
+            PrestigeToggle(ref y, x, w, "LIGHT TRAILS", "prest_trail", "use_trail", "Finish the road trip 3 times", car);
             EndScroll(area, "looks", H);
         }
 
@@ -457,6 +464,7 @@ namespace Highway
                 RR(r, g.mine ? new Color(0.05f, 0.65f, 0.64f, 0.18f) : new Color(1, 1, 1, 0.04f), 16);
                 Txt(new Rect(r.x + 14, r.y, 50, r.height), (i + 1).ToString(), 30, i < 3 ? Gold : Muted, TextAnchor.MiddleCenter, F.Title, 0f);
                 Txt(new Rect(r.x + 74, r.y + 6, r.width - 300, 40), g.name, 28, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
+                Badges(new Rect(r.x + 74 + Mathf.Min(r.width - 300, St(28, TextAnchor.MiddleLeft, F.Bold).CalcSize(new GUIContent(g.name)).x) + 10, r.y + 12, 140, 28), g.mine ? Trip.Laps : g.prestige, false);
                 Txt(new Rect(r.x + 74, r.y + 42, r.width - 300, 32), Cars.All[g.car].name + (g.mine ? "  ·  you" : Friends.Is(g.id) ? "  ·  friend" : ""), 20, Friends.Is(g.id) && !g.mine ? Gold : Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
                 Txt(new Rect(r.xMax - 330, r.y, 150, r.height), g.dist.ToString("N0") + " m", 26, Color.white, TextAnchor.MiddleRight, F.Bold, 0f);
                 if (Btn(new Rect(r.xMax - 164, r.y + 12, 150, r.height - 24), "RACE", Primary, null, 24, true, 16)) StartRun(false, g);

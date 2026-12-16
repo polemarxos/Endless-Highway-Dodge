@@ -204,6 +204,7 @@ namespace Highway
                 case Screen2.Season: SeasonUI(); break;
                 case Screen2.Friends: FriendsUI(); break;
                 case Screen2.Cloud: CloudUI(); break;
+                case Screen2.Shelf: ShelfUI(); break;
             }
             DrawToasts();
         }
@@ -580,8 +581,7 @@ namespace Highway
             // progress: car mastery and the road trip
             {
                 int lv = Mastery.Level(RunCar);
-                int rs = RoadTrip.Reached;
-                string trip = rs < RoadTrip.Stops.Length - 1 ? (RoadTrip.Stops[rs + 1].km - RoadTrip.Km).ToString("0.0") + " km to " + RoadTrip.Stops[rs + 1].name : "Road trip complete";
+                string trip = weekly ? "WEEKLY ROUTE" : Trip.Next.HasValue ? (LegProgress / 1000f).ToString("0.0") + " / " + (Trip.LegLength / 1000f).ToString("0.0") + " km to " + Regions.Name(Trip.Next.Value) : "Road trip";
                 string line = daily ? (Daily.Done ? "DAILY COMPLETED  ·  TODAY'S BEST " + Daily.Best.ToString("N0") + " M" : "DAILY GOAL: " + Daily.GoalShort(DailyGoalValue) + "  ·  TRY AGAIN") : Cars.All[RunCar].name.ToUpper() + " LV " + lv + "  ·  " + trip;
                 Txt(new Rect(r.x, r.yMax + 8, r.width, 34), line, 21, daily ? (Daily.Done ? Pal.H("86EFAC") : Pal.H("FCA5A5")) : Gold, TextAnchor.MiddleCenter, F.Bold, 0.5f);
             }

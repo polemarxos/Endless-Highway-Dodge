@@ -16,14 +16,6 @@ namespace Highway
         public const int Count = 9;
         public static readonly Biome[] Base = { Biome.Country, Biome.Coast, Biome.Country, Biome.City, Biome.Desert, Biome.Snow, Biome.City, Biome.Coast, Biome.Desert };
         public static string Name(Region r) => RoadTrip.Stops[(int)r].name;
-        /// <summary>Road-trip metres where a place starts.</summary>
-        public static int StartM(Region r) => RoadTrip.Stops[(int)r].km * 1000;
-        public static Region At(float metres)
-        {
-            int r = 0;
-            for (int i = 0; i < Count; i++) if (metres >= RoadTrip.Stops[i].km * 1000f) r = i;
-            return (Region)r;
-        }
     }
 
     /// <summary>
@@ -88,22 +80,24 @@ namespace Highway
                 gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 pieces.Add(new Piece { t = go.transform, glow = gl });
             }
-            ResetRoad(1);
+            ResetRoad(1, null);
         }
 
         /// <summary>Starts the road from the beginning (countryside) with a seed for the scenery.</summary>
-        public void ResetRoad(int s, int startMetres = 0)
+        public void ResetRoad(int s, Route r, int startMetres = 0)
         {
             seed = s;
+            route = r ?? Trip.From(0, 0);
             startM = Mathf.Max(0, startMetres);
             for (int i = 0; i < pieces.Count; i++) Place(pieces[i], i - 1, -ChunkLen * 1.5f + i * ChunkLen);
         }
 
         // ---------- layout ----------
 
-        /// <summary>Road-trip metres at piece 0 (the start of the run).</summary>
+        /// <summary>The places this run drives through, and how far into that route piece 0 is.</summary>
+        public Route route = Trip.From(0, 0);
         public int startM;
-        public Region RegionOf(int index) => Regions.At(startM + Mathf.Max(0, index) * ChunkLen);
+        public Region RegionOf(int index) => route.At(startM + Mathf.Max(0, index) * ChunkLen);
         public Biome BiomeOf(int index) => Regions.Base[(int)RegionOf(index)];
         /// <summary>Piece index where the next place starts after index (or -1), relative search.</summary>
         int BoundaryNear(int index)
@@ -163,7 +157,7 @@ namespace Highway
             var kind = KindOf(index, seed);
             var region = RegionOf(index);
             int v = kind == Kind.Normal ? Hash(index, seed) % Variants : 0;
-            long key = ((long)region * 100 + (int)kind) * 100 + v;
+            long key = (((long)Festival.Current * 10 + (int)region) * 100 + (int)kind) * 100 + v;
             if (!meshes.TryGetValue(key, out var m))
             {
                 BuildPiece(region, kind, v, out m, out var g);
@@ -297,6 +291,7 @@ namespace Highway
                 {
                     if (!RegionReplacesRoadside(region)) Roadside(mb, gb, r, roadW, L, biome, v);
                     RegionLandmarks(mb, gb, r, roadW, L, region, v);
+                    Decorate(mb, gb, new System.Random(v * 977 + (int)region * 31 + 5), roadW, L, Festival.Current, region, v);
                 }
             }
             if (tunnel)

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Highway
 {
-    public enum Screen2 { Title, Garage, Missions, Settings, Run, Pause, Over, Ghosts, Awards, Ranks, Map, Season, Friends, Cloud }
+    public enum Screen2 { Title, Garage, Missions, Settings, Run, Pause, Over, Ghosts, Awards, Ranks, Map, Season, Friends, Cloud, Shelf }
 
     /// <summary>Run flow: driving, traffic, pickups, power-ups, near misses, fuel, crashes, day/night and rain.</summary>
     public partial class GameManager : MonoBehaviour
@@ -273,6 +273,7 @@ namespace Highway
             var spec = CarArt.SpecFor(def.body);
             plate.transform.localPosition = new Vector3(0, spec.clear + 0.3f, -spec.L * 0.5f - 0.025f);
             plate.transform.localRotation = Quaternion.identity; // TextMesh reads correctly from behind (camera looking +Z)
+            PrestigeLooks(c, def.body, spec);
         }
 
         void BuildWheels(int body, CarArt.Custom cu = null)
@@ -368,21 +369,21 @@ namespace Highway
 
         // ---------- run control ----------
 
-        public void StartRun(bool test = false, Ghost race = null, bool dailyRun = false)
+        public void StartRun(bool test = false, Ghost race = null, bool dailyRun = false, bool weeklyRun = false)
         {
             ClearRun();
             testDrive = test;
             daily = dailyRun && !test;
+            weekly = weeklyRun && !test && !daily;
             dailyGoalHit = false;
             RunCar = test && previewCar >= 0 ? previewCar : daily ? Daily.Car : Save.Car;
             screen = Screen2.Run;
             RefreshPlayerCar(RunCar);
             ClearDamage();
-            runSeed = race != null ? race.seed : daily ? Daily.Seed : UnityEngine.Random.Range(1, 1000000);
+            runSeed = daily ? Daily.Seed : weekly ? Trip.WeeklySeed : race != null ? race.seed : UnityEngine.Random.Range(1, 1000000);
             UnityEngine.Random.InitState(runSeed);
-            // start where you are on the road trip (dailies and ghost races: a fixed place, the same for everyone)
-            runStartM = shotStartM >= 0 ? shotStartM : race != null ? race.startM : daily ? Daily.StartMetres : Save.TotalMeters;
-            world.ResetRoad(runSeed, runStartM);
+            // start where you are on the road trip (dailies, weekly routes and ghost races: a fixed route, the same for everyone)
+            SetupRoute(race, test);
             Visuals.I.SnapRegion(world.RegionAt(0f));
             lastRegion = world.RegionAt(0f);
             ResetEvents();
@@ -470,7 +471,7 @@ namespace Highway
         public void GoTitle()
         {
             ClearRun();
-            world.ResetRoad(Random.Range(1, 100000), Save.TotalMeters); // the menu shows where you are
+            world.ResetRoad(Random.Range(1, 100000), Trip.Mine); // the menu shows where you are
             Visuals.I.SnapRegion(world.RegionAt(0f));
             screen = Screen2.Title;
             RefreshPlayerCar(Save.Car);
@@ -486,6 +487,7 @@ namespace Highway
 
             NetTick();
             CloudUpdate();
+            TrailTick();
             if (screen != Screen2.Run) Sfx.I.Siren(0f);
             if (screen == Screen2.Run) RunUpdate(dt);
             else if (screen != Screen2.Pause && screen != Screen2.Over) MenuUpdate(dt);
@@ -506,6 +508,7 @@ namespace Highway
                 case Screen2.Missions: case Screen2.Settings: case Screen2.Ghosts: case Screen2.Awards: case Screen2.Ranks: case Screen2.Map: case Screen2.Season: screen = Screen2.Title; break;
                 case Screen2.Friends: screen = friendsBack; break;
                 case Screen2.Cloud: screen = Screen2.Settings; break;
+                case Screen2.Shelf: screen = Screen2.Map; break;
                 case Screen2.Over: GoTitle(); break;
                 case Screen2.Title: Application.Quit(); break;
             }
