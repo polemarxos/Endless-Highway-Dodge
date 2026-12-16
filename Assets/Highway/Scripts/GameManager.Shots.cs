@@ -124,6 +124,10 @@ namespace Highway
             yield return Frames(360, true);
             yield return CleanFrame();
             yield return Capture(dir, "2.jpg");                 // driving
+            combo = 6; comboT = 4f; missTxt = "CLOSE! x6  +3"; missT = 1.2f;   // the near-miss tag
+            yield return Frames(2, true);
+            yield return Capture(dir, "combo.jpg");
+            combo = 0; missT = 0f;
             Save.CamMode = 1;
             yield return Frames(60, true);
             yield return CleanFrame();

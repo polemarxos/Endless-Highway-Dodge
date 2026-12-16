@@ -32,6 +32,7 @@ namespace Highway
         // ---------- run state ----------
         public float speed, dist, fuel, tank, coinsRun;
         public int nearMisses, overtakes, fuelCans, powerUsed, combo;
+        string missTxt = ""; float missT;
         float comboT, shieldT, magnetT, nitroT, graceT, rowT, crashT, coastT;
         float nextCoins, nextFuel, nextPower, lastFuelAt, bestStretch;
         float nightM, rainM;
@@ -600,6 +601,7 @@ namespace Highway
             if (nitroT > 0f) { nitroT -= dt; if (nitroT <= 0f) graceT = 1f; }
             if (graceT > 0f) graceT -= dt;
             if (comboT > 0f) { comboT -= dt; if (comboT <= 0f) combo = 0; }
+            if (missT > 0f) missT -= dt;
 
             // ----- player lateral motion -----
             // Lane change as a damped spring: the car eases out, swings across and settles. Dry road is
@@ -1041,7 +1043,8 @@ namespace Highway
             coinsRun += v * CoinMul;
             string txt = c.oncoming ? "HEAD-ON MISS!" : combo >= 3 ? "CLOSE! x" + combo : "CLOSE!";
             Haptics.Pulse(25);
-            Popup(new Vector3((c.t.position.x + px) * 0.5f, 2.6f, 2f), txt + "  +" + Mathf.RoundToInt(v * CoinMul), Pal.H("FFEB3B"));
+            // shown in the small tag at the top left, never over the road
+            missTxt = txt + "  +" + Mathf.RoundToInt(v * CoinMul); missT = 1.2f;
             Sfx.I.Play("whoosh", 0.8f, 0.9f + Random.value * 0.3f);
             if (Random.value < 0.3f) Sfx.I.Play("horn", 0.6f, 0.9f + Random.value * 0.2f);
         }

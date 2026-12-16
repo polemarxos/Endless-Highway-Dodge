@@ -428,10 +428,12 @@ namespace Highway
             if (magnetT > 0f) { PowerChip(py, "magnet", "MAGNET", magnetT / Upgrades.MagnetTime, Pal.H("F87171")); py -= 76; }
             if (shieldT > 0f) { PowerChip(py, "shield", "SHIELD", shieldT / Upgrades.ShieldTime, Pal.H("60A5FA")); py -= 76; }
 
-            if (combo >= 2)
+            if (combo >= 2 || missT > 0f)
             {
-                // a small tag under the fuel gauge, out of the way of the road (it used to sit mid-screen)
-                Pill(new Rect(24, top + 176, 176, 46), new Color(0, 0, 0, 0.45f), "bolt", Pal.H("FDE047"), "COMBO x" + combo, 22, Pal.H("FDE047"));
+                // a small tag under the fuel gauge, out of the way of the road (near misses used to float over the road)
+                string t = missT > 0f ? missTxt + (combo >= 2 && !missTxt.Contains("x" + combo) ? "  ·  x" + combo : "") : "COMBO x" + combo;
+                float w = St(22, TextAnchor.MiddleLeft, F.Bold).CalcSize(new GUIContent(t)).x + 76f;
+                Pill(new Rect(24, top + 176, w, 46), new Color(0, 0, 0, 0.45f), "bolt", Pal.H("FDE047"), t, 22, Pal.H("FDE047"));
             }
 
             // floating popups
@@ -442,7 +444,7 @@ namespace Highway
                 float a = 1f - Mathf.Clamp01((p.t - 0.7f) / 0.4f);
                 float sc = 1f + Mathf.Max(0f, 0.2f - p.t) * 2.5f;
                 var c = p.col; c.a = a;
-                Txt(new Rect(sp.x / ui - 300, (Screen.height - sp.y) / ui - 30, 600, 60), p.text, Mathf.RoundToInt(40 * sc), c, TextAnchor.MiddleCenter, F.Title, 0.7f);
+                Txt(new Rect(sp.x / ui - 300, (Screen.height - sp.y) / ui - 30, 600, 60), p.text, Mathf.RoundToInt(30 * sc), c, TextAnchor.MiddleCenter, F.Title, 0.7f);
             }
 
             TutorialUI();
