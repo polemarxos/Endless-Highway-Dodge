@@ -323,15 +323,33 @@ namespace Highway
 
         // ---------- weather extremes ----------
 
+        /// <summary>Each place's typical weather.</summary>
+        List<Wx> RegionWeather(Region rg)
+        {
+            switch (rg)
+            {
+                case Region.Lakeside: return new List<Wx> { Wx.Fog, Wx.Fog, Wx.Fog, Wx.Storm };
+                case Region.OldMill: return new List<Wx> { Wx.Storm, Wx.Storm, Wx.Fog };
+                case Region.HarbourCity: return new List<Wx> { Wx.Fog, Wx.Fog, Wx.Storm };
+                case Region.RedCanyon: return new List<Wx> { Wx.Sandstorm };
+                case Region.FrostPeak: return new List<Wx> { Wx.Ice, Wx.Ice, Wx.Fog };
+                case Region.NeonBay: return new List<Wx> { Wx.Storm, Wx.Storm, Wx.Fog };
+                case Region.GoldCoast: return new List<Wx> { Wx.Fog };
+                case Region.EndOfRoad: return new List<Wx> { Wx.Sandstorm, Wx.Storm };
+                default: return new List<Wx> { Wx.Fog, Wx.Fog, Wx.Storm };
+            }
+        }
+
         void UpdateWeatherEvents(float dt)
         {
+            if (shots) return; // screenshots: clear weather
             var b = world.BiomeAt(0f);
             if (weather == Wx.None && dist > nextWeather)
             {
-                var opts = new List<Wx> { Wx.Fog };
-                if (b == Biome.Desert) opts = new List<Wx> { Wx.Sandstorm, Wx.Sandstorm, Wx.Fog };
-                if (b == Biome.Snow) { opts.Add(Wx.Ice); opts.Add(Wx.Ice); }
-                if (b != Biome.Desert && (daylight < 0.6f || DailyRule(Daily.Rule.WildWeather))) { opts.Add(Wx.Storm); opts.Add(Wx.Storm); }
+                var opts = RegionWeather(world.RegionAt(0f));
+                // keep what the ground allows: sandstorms in the desert, ice on snow
+                opts.RemoveAll(w => (w == Wx.Sandstorm && b != Biome.Desert) || (w == Wx.Ice && b != Biome.Snow) || (w == Wx.Storm && b == Biome.Desert && world.RegionAt(0f) != Region.EndOfRoad));
+                if (opts.Count == 0) opts.Add(Wx.Fog);
                 weather = opts[Random.Range(0, opts.Count)];
                 wxEnd = dist + Random.Range(600f, 900f);
                 nextIce = dist + 60f; iceWarned = false;
@@ -346,7 +364,7 @@ namespace Highway
             if (weather != Wx.None && (dist > wxEnd || (weather == Wx.Sandstorm && b != Biome.Desert) || (weather == Wx.Ice && b != Biome.Snow)))
             {
                 weather = Wx.None;
-                nextWeather = dist + (daily && Daily.TodayRule == Daily.Rule.WildWeather ? Random.Range(30f, 120f) : Random.Range(1400f, 2400f));
+                nextWeather = dist + (daily && Daily.TodayRule == Daily.Rule.WildWeather ? Random.Range(30f, 120f) : world.RegionAt(0f) == Region.GoldCoast ? Random.Range(2500f, 3500f) : Random.Range(1100f, 1900f));
             }
 
             // fog / dust strength for the renderer

@@ -429,8 +429,8 @@ namespace Highway
 
             if (combo >= 2)
             {
-                float s = 1f + Mathf.Max(0f, 0.25f - (4f - comboT)) * 1.2f;
-                Txt(new Rect(0, top + 470, VW, 70), "COMBO ×" + combo, Mathf.RoundToInt(46 * s), Pal.H("FDE047"), TextAnchor.MiddleCenter, F.Title, 0.6f);
+                // a small tag under the fuel gauge, out of the way of the road (it used to sit mid-screen)
+                Pill(new Rect(24, top + 176, 176, 46), new Color(0, 0, 0, 0.45f), "bolt", Pal.H("FDE047"), "COMBO x" + combo, 22, Pal.H("FDE047"));
             }
 
             // floating popups

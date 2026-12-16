@@ -332,6 +332,8 @@ namespace Highway
         public static Goal TodayGoal => GoalOf[(int)TodayRule];
         public static int Target => TargetOf[(int)TodayRule];
         public static int Car => (DayNo * 7 + 3) % Cars.All.Length;
+        /// <summary>Where on the road trip the daily is driven (a different place each day, the same for everyone).</summary>
+        public static int StartMetres => RoadTrip.Stops[DayNo % RoadTrip.Stops.Length].km * 1000 + 300;
 
         public static string GoalText(int target)
         {

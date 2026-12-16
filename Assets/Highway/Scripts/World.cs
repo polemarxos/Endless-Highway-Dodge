@@ -6,12 +6,33 @@ namespace Highway
     public enum Biome { Country = 0, City = 1, Coast = 2, Desert = 3, Snow = 4 }
 
     /// <summary>
+    /// The road trip's places. Each run starts where you are on the map; each place is built on a base
+    /// biome plus its own landmarks, ground, light, weather and traffic.
+    /// </summary>
+    public enum Region { HomeTown, Lakeside, OldMill, HarbourCity, RedCanyon, FrostPeak, NeonBay, GoldCoast, EndOfRoad }
+
+    public static class Regions
+    {
+        public const int Count = 9;
+        public static readonly Biome[] Base = { Biome.Country, Biome.Coast, Biome.Country, Biome.City, Biome.Desert, Biome.Snow, Biome.City, Biome.Coast, Biome.Desert };
+        public static string Name(Region r) => RoadTrip.Stops[(int)r].name;
+        /// <summary>Road-trip metres where a place starts.</summary>
+        public static int StartM(Region r) => RoadTrip.Stops[(int)r].km * 1000;
+        public static Region At(float metres)
+        {
+            int r = 0;
+            for (int i = 0; i < Count; i++) if (metres >= RoadTrip.Stops[i].km * 1000f) r = i;
+            return (Region)r;
+        }
+    }
+
+    /// <summary>
     /// The endless road. The player car stays at z = 0 and the world scrolls toward -Z.
     /// The road is made of 40 m pieces with six lanes: 0–2 carry oncoming traffic (left), 3–5 go your way.
     /// Every 25 pieces (1 km) the biome changes inside a tunnel;
     /// countryside and coast also get the odd bridge. All piece meshes are built once and recycled.
     /// </summary>
-    public class World : MonoBehaviour
+    public partial class World : MonoBehaviour
     {
         public const float Lane = 3.2f;
         public const float ChunkLen = 40f;
@@ -71,21 +92,43 @@ namespace Highway
         }
 
         /// <summary>Starts the road from the beginning (countryside) with a seed for the scenery.</summary>
-        public void ResetRoad(int s)
+        public void ResetRoad(int s, int startMetres = 0)
         {
             seed = s;
+            startM = Mathf.Max(0, startMetres);
             for (int i = 0; i < pieces.Count; i++) Place(pieces[i], i - 1, -ChunkLen * 1.5f + i * ChunkLen);
         }
 
         // ---------- layout ----------
 
-        public static Biome BiomeOf(int index) => (Biome)(((index < 0 ? 0 : index) / BiomeChunks) % BiomeCount);
+        /// <summary>Road-trip metres at piece 0 (the start of the run).</summary>
+        public int startM;
+        public Region RegionOf(int index) => Regions.At(startM + Mathf.Max(0, index) * ChunkLen);
+        public Biome BiomeOf(int index) => Regions.Base[(int)RegionOf(index)];
+        /// <summary>Piece index where the next place starts after index (or -1), relative search.</summary>
+        int BoundaryNear(int index)
+        {
+            for (int i = index - 3; i <= index + 3; i++)
+                if (i > 0 && RegionOf(i) != RegionOf(i - 1)) return i;
+            return -1;
+        }
 
-        public static Kind KindOf(int index, int seed)
+        public Kind KindOf(int index, int seed)
         {
             if (index < 4) return Kind.Normal;
             int m = index % BiomeChunks;
-            // a tunnel around every biome change: 2 pieces before, 3 after
+            // crossing into the next place: always through a tunnel (2 pieces before, 3 after the border)
+            int bnd = BoundaryNear(index);
+            if (bnd >= 0)
+            {
+                int o = index - bnd;
+                if (o == -2) return Kind.TunnelIn;
+                if (o >= -1 && o <= 1) return Kind.Tunnel;
+                if (o == 2) return Kind.TunnelOut;
+                return Kind.Normal;
+            }
+            for (int i = index - 8; i <= index + 8; i++) if (i > 0 && RegionOf(i) != RegionOf(i - 1)) return Kind.Normal; // no extra tunnel right next to a border
+            // and a tunnel every kilometre for variety
             if (index >= BiomeChunks - 2)
             {
                 if (m == BiomeChunks - 2) return Kind.TunnelIn;
@@ -94,7 +137,7 @@ namespace Highway
             }
             // bridges in the countryside and on the coast, on some stretches
             var b = BiomeOf(index);
-            if ((b == Biome.Country || b == Biome.Coast) && Hash(index / BiomeChunks, seed) % 2 == 0)
+            if (RegionOf(index) != Region.OldMill && (b == Biome.Country || b == Biome.Coast) && Hash(index / BiomeChunks, seed) % 2 == 0)
             {
                 if (m == 11) return Kind.BridgeIn;
                 if (m >= 12 && m <= 14) return Kind.Bridge;
@@ -118,20 +161,20 @@ namespace Highway
             p.index = index;
             p.t.position = new Vector3(0, 0, z);
             var kind = KindOf(index, seed);
-            var biome = BiomeOf(index);
+            var region = RegionOf(index);
             int v = kind == Kind.Normal ? Hash(index, seed) % Variants : 0;
-            long key = ((long)biome * 100 + (int)kind) * 100 + v;
+            long key = ((long)region * 100 + (int)kind) * 100 + v;
             if (!meshes.TryGetValue(key, out var m))
             {
-                BuildPiece(biome, kind, v, out m, out var g);
+                BuildPiece(region, kind, v, out m, out var g);
                 meshes[key] = m; glows[key] = g;
             }
             p.t.GetComponent<MeshFilter>().sharedMesh = m;
             p.glow.GetComponent<MeshFilter>().sharedMesh = glows[key];
             bool tunnel = kind == Kind.Tunnel || kind == Kind.TunnelIn || kind == Kind.TunnelOut;
             p.glow.SetActive(night || tunnel);
-            // tunnels cast no sun shadow: otherwise the tunnel mouth is a black hole and the cars inside can't be seen
-            p.t.GetComponent<MeshRenderer>().shadowCastingMode = tunnel ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+            // tunnels cast the sun's shadow (dark inside, as seen from outside); cars switch their lights on before them
+            p.t.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
 
         /// <summary>Scrolls the road by dz metres.</summary>
@@ -161,6 +204,7 @@ namespace Highway
         }
 
         public Biome BiomeAt(float z) { var p = PieceAt(z); return p != null ? BiomeOf(p.index) : Biome.Country; }
+        public Region RegionAt(float z) { var p = PieceAt(z); return p != null ? RegionOf(p.index) : RegionOf(0); }
         public Kind KindAt(float z) { var p = PieceAt(z); return p != null ? KindOf(p.index, seed) : Kind.Normal; }
         public int IndexAt(float z) { var p = PieceAt(z); return p != null ? p.index : 0; }
 
@@ -208,11 +252,12 @@ namespace Highway
             }
         }
 
-        public static void BuildPiece(Biome biome, Kind kind, int v, out Mesh body, out Mesh glow)
+        public static void BuildPiece(Region region, Kind kind, int v, out Mesh body, out Mesh glow)
         {
+            var biome = Regions.Base[(int)region];
             var mb = new MB();
             var gb = new MB();
-            var r = new System.Random(100 + v * 31 + (int)biome * 977 + (int)kind * 131);
+            var r = new System.Random(100 + v * 31 + (int)region * 977 + (int)kind * 131);
             float L = ChunkLen, half = L * 0.5f;
             float roadW = Lane * Lanes;
             bool bridge = kind == Kind.Bridge || kind == Kind.BridgeIn || kind == Kind.BridgeOut;
@@ -227,6 +272,16 @@ namespace Highway
                 for (int sd = -1; sd <= 1; sd += 2)
                 {
                     float x0 = roadW * 0.5f + 1.8f;
+                    if (region == Region.HarbourCity && sd < 0)
+                    {
+                        // the harbour: a concrete quay, then the water
+                        mb.Mat(0.2f, 0f, 0.6f, 0f);
+                        Kit.Box(mb, Matrix4x4.Translate(new Vector3(-(x0 + 13f), -0.12f, 0)), new Vector3(26f, 0.1f, L), Pal.H("8D8F8C"));
+                        Kit.Box(mb, Matrix4x4.Translate(new Vector3(-(x0 + 26.2f), -1.2f, 0)), new Vector3(0.6f, 2.3f, L), Pal.H("6E706C"));
+                        mb.Mat(0.92f);
+                        Kit.Box(mb, Matrix4x4.Translate(new Vector3(-(x0 + 26f + 120f), -1.6f, 0)), new Vector3(240f, 0.1f, L), Pal.H("24566E"));
+                        continue;
+                    }
                     if (biome == Biome.Coast && sd < 0)
                     {
                         mb.Mat(0.1f, 0f, 0f, 0.4f);
@@ -236,12 +291,16 @@ namespace Highway
                         continue;
                     }
                     mb.Mat(biome == Biome.Snow ? 0.35f : 0.08f, 0f, biome == Biome.City ? 0.6f : 0f, biome == Biome.City ? 0f : 1f);
-                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 40f), -0.12f, 0)), new Vector3(80f, 0.1f, L), Ground(biome, v));
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(sd * (x0 + 40f), -0.12f, 0)), new Vector3(80f, 0.1f, L), RegionGround(region, v) ?? Ground(biome, v));
                 }
-                if (!tunnel) Roadside(mb, gb, r, roadW, L, biome, v);
+                if (!tunnel)
+                {
+                    if (!RegionReplacesRoadside(region)) Roadside(mb, gb, r, roadW, L, biome, v);
+                    RegionLandmarks(mb, gb, r, roadW, L, region, v);
+                }
             }
             if (tunnel) TunnelPiece(mb, gb, roadW, L, kind);
-            if (!tunnel && !bridge) Lamps(mb, gb, roadW, L, biome);
+            if (!tunnel && !bridge && region != Region.RedCanyon) Lamps(mb, gb, roadW, L, region == Region.NeonBay || region == Region.HarbourCity ? Biome.City : biome);
 
             body = mb.Build("road");
             glow = gb.Build("roadglow");

@@ -164,27 +164,35 @@ namespace Highway
         static readonly Color TopDay = Pal.H("2A6BD1"), HorDay = Pal.H("A9D2F5"), TopDusk = Pal.H("2C3E74"), HorDusk = Pal.H("F59A5A");
         static readonly Color TopNight = Pal.H("050A18"), HorNight = Pal.H("16223D"), Rain = Pal.H("6F7C88");
 
-        // biome look: horizon tint, sky-top tint, hill colour, sun warmth
-        struct Look { public Color hor, top, hills; public float warm; }
+        // each place's look: horizon tint, sky-top tint, hill colour, sun warmth,
+        // and a time of day it leans towards (dl 1 day .. 0 night) with a weight
+        struct Look { public Color hor, top, hills; public float warm, dl, dlW; }
         static readonly Look[] Looks =
         {
-            new Look { hor = Color.white, top = Color.white, hills = Pal.H("4E7A3E"), warm = 0f },                 // countryside
-            new Look { hor = Pal.H("D9DEE3"), top = Pal.H("E3E8EE"), hills = Pal.H("6F7C88"), warm = 0f },        // city
-            new Look { hor = Pal.H("E8F6FF"), top = Pal.H("E8F4FF"), hills = Pal.H("5E8A49"), warm = 0.1f },      // coast
-            new Look { hor = Pal.H("FFE1B8"), top = Pal.H("F2F7FF"), hills = Pal.H("B86A3E"), warm = 0.5f },      // desert
-            new Look { hor = Pal.H("F2F5F8"), top = Pal.H("D7E2EE"), hills = Pal.H("E9EEF3"), warm = -0.2f },     // snow
+            new Look { hor = Color.white, top = Color.white, hills = Pal.H("4E7A3E"), warm = 0f },                                              // Home Town
+            new Look { hor = Pal.H("E4F2FF"), top = Pal.H("DCEBFF"), hills = Pal.H("3F7A55"), warm = -0.05f, dl = 0.85f, dlW = 0.35f },     // Lakeside: fresh morning
+            new Look { hor = Pal.H("FFF0D6"), top = Pal.H("F4F2EA"), hills = Pal.H("8A9A48"), warm = 0.3f },                                // Old Mill: warm fields
+            new Look { hor = Pal.H("D5DCE2"), top = Pal.H("D9E0E8"), hills = Pal.H("66727C"), warm = -0.1f },                               // Harbour City: grey sea air
+            new Look { hor = Pal.H("FFC994"), top = Pal.H("F6E6D6"), hills = Pal.H("A64A2A"), warm = 0.8f, dl = 0.6f, dlW = 0.55f },        // Red Canyon: golden light
+            new Look { hor = Pal.H("F0F6FF"), top = Pal.H("D2E2F4"), hills = Pal.H("EEF3F8"), warm = -0.35f },                              // Frost Peak: cold and bright
+            new Look { hor = Pal.H("E6B8FF"), top = Pal.H("C7A6FF"), hills = Pal.H("3A2F55"), warm = 0f, dl = 0.08f, dlW = 1f },            // Neon Bay: always night
+            new Look { hor = Pal.H("FFCB9A"), top = Pal.H("F3D9E6"), hills = Pal.H("5F9A4A"), warm = 0.6f, dl = 0.52f, dlW = 0.85f },       // Gold Coast: sunset
+            new Look { hor = Pal.H("D9B8E8"), top = Pal.H("B9A8DA"), hills = Pal.H("8B7BA0"), warm = 0.2f, dl = 0.42f, dlW = 0.8f },        // End of the Road: dusk
         };
         Look cur = Looks[0];
         public float tunnel, fogK, dustK, flash, fogBoost;
 
-        public void SetBiome(Biome b, float dt)
+        public void SetRegion(Region rg, float dt)
         {
-            var t = Looks[(int)b];
+            var t = Looks[(int)rg];
             float k = Mathf.Clamp01(dt * 0.6f);
             cur.hor = Color.Lerp(cur.hor, t.hor, k); cur.top = Color.Lerp(cur.top, t.top, k);
             cur.hills = Color.Lerp(cur.hills, t.hills, k); cur.warm = Mathf.Lerp(cur.warm, t.warm, k);
+            cur.dl = Mathf.Lerp(cur.dl, t.dl, k); cur.dlW = Mathf.Lerp(cur.dlW, t.dlW, k);
         }
-        public void SnapBiome(Biome b) => cur = Looks[(int)b];
+        public void SnapRegion(Region rg) => cur = Looks[(int)rg];
+        /// <summary>The time of day nudged towards the place's own light (Neon Bay is always night).</summary>
+        public float RegionDaylight(float d) => Mathf.Lerp(d, cur.dl, cur.dlW);
 
         /// <summary>dl: 1 day .. 0 night. rain 0..1.</summary>
         public void SetTime(float dl, float rain)

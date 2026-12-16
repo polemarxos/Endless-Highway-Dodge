@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, preview]  # preview: build + screenshots only, no release
     paths-ignore: ['hub/**', '**.md']
   workflow_dispatch:
 
@@ -106,7 +106,7 @@ jobs:
   screenshots:
     name: Take store screenshots
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/preview'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     continue-on-error: true
@@ -167,6 +167,7 @@ jobs:
             shots.log
 
       - name: Publish screenshots to hub/shots
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

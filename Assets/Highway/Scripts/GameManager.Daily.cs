@@ -68,7 +68,7 @@ namespace Highway
         void DailyGhostEnd()
         {
             if (!daily || rec.Count < 10 || (int)dist <= Daily.Best) return;
-            var g = new Ghost { id = Save.DriverId, name = DriverLabel, dist = (int)dist, seed = runSeed, car = RunCar, paint = Save.Paint(RunCar), samples = new List<Vector2>(rec), mine = true, dayKey = Daily.Key };
+            var g = new Ghost { id = Save.DriverId, name = DriverLabel, dist = (int)dist, seed = runSeed, car = RunCar, paint = Save.Paint(RunCar), samples = new List<Vector2>(rec), mine = true, dayKey = Daily.Key, startM = runStartM };
             dailyGhosts[g.id] = g;
             pendingDailyGhost = g.ToJson();
             EnsureNet();

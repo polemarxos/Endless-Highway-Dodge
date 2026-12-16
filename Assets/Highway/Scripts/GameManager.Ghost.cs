@@ -20,7 +20,7 @@ namespace Highway
         public class Ghost
         {
             public string id, name;
-            public int dist, seed, car, paint;
+            public int dist, seed, car, paint, startM;
             public List<Vector2> samples = new List<Vector2>(); // (distance, x) every GhostStep seconds
             public bool mine;
             public string dayKey; // daily-challenge ghosts: the day they were driven
@@ -35,7 +35,7 @@ namespace Highway
                     bytes[i * 6] = (byte)d; bytes[i * 6 + 1] = (byte)(d >> 8); bytes[i * 6 + 2] = (byte)(d >> 16); bytes[i * 6 + 3] = (byte)(d >> 24);
                     bytes[i * 6 + 4] = (byte)x; bytes[i * 6 + 5] = (byte)(x >> 8);
                 }
-                return "{\"n\":\"" + Esc(name) + "\",\"d\":" + dist + ",\"s\":" + seed + ",\"c\":" + car + ",\"p\":" + paint + ",\"v\":1,\"k\":\"" + Esc(dayKey) + "\",\"g\":\"" + Convert.ToBase64String(bytes) + "\"}";
+                return "{\"n\":\"" + Esc(name) + "\",\"d\":" + dist + ",\"s\":" + seed + ",\"c\":" + car + ",\"p\":" + paint + ",\"v\":1,\"r\":" + startM + ",\"k\":\"" + Esc(dayKey) + "\",\"g\":\"" + Convert.ToBase64String(bytes) + "\"}";
             }
 
             static string Esc(string s) => (s ?? "").Replace("\\", "").Replace("\"", "'");
@@ -44,7 +44,7 @@ namespace Highway
             {
                 try
                 {
-                    var g = new Ghost { id = id, name = Str(j, "n"), dist = Int(j, "d"), seed = Int(j, "s"), car = Int(j, "c"), paint = Int(j, "p"), dayKey = Str(j, "k") };
+                    var g = new Ghost { id = id, name = Str(j, "n"), dist = Int(j, "d"), seed = Int(j, "s"), car = Int(j, "c"), paint = Int(j, "p"), dayKey = Str(j, "k"), startM = Int(j, "r") };
                     var b = Convert.FromBase64String(Str(j, "g"));
                     for (int i = 0; i + 5 < b.Length; i += 6)
                     {
@@ -219,7 +219,7 @@ namespace Highway
             var mine = MyGhost;
             if (rec.Count < 10 || (mine != null && mine.dist >= (int)dist)) return;
             rec.Add(new Vector2(dist, px));
-            var g = new Ghost { id = Save.DriverId, name = DriverLabel, dist = (int)dist, seed = runSeed, car = RunCar, paint = Save.Paint(RunCar), samples = new List<Vector2>(rec), mine = true };
+            var g = new Ghost { id = Save.DriverId, name = DriverLabel, dist = (int)dist, seed = runSeed, car = RunCar, paint = Save.Paint(RunCar), samples = new List<Vector2>(rec), mine = true, startM = runStartM };
             string j = g.ToJson();
             Prefs.SetString("ghost_mine2", j);
             Prefs.Save();

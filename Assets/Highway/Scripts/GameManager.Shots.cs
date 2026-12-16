@@ -22,6 +22,9 @@ namespace Highway
 
         void Start()
         {
+            // the title screen shows where you are on the road trip
+            world.ResetRoad(Random.Range(1, 100000), Save.TotalMeters);
+            Visuals.I.SnapRegion(world.RegionAt(0f));
             string dir = ShotsDir();
             if (dir == null) return;
             shots = true;
@@ -130,6 +133,26 @@ namespace Highway
             screen = Screen2.Map; mapCentre = true;
             yield return Frames(30);
             yield return Capture(dir, "5.jpg");                 // road trip map
+
+            // a tunnel seen from outside: start a little before a border between two places
+            shotStartM = Regions.StartM(Region.OldMill) - 330;
+            StartRun();
+            for (int f = 0; f < 900 && world.TunnelK(70f) < 0.5f; f++) { fuel = tank; dailyDay = 0; Autopilot(); yield return null; }
+            yield return Frames(4, true);
+            yield return Capture(dir, "tunnel.jpg");
+            GoTitle();
+
+            // every place on the road trip
+            for (int rg = 0; rg < Regions.Count; rg++)
+            {
+                shotStartM = Regions.StartM((Region)rg) + 400;
+                StartRun();
+                yield return Frames(150, true);
+                yield return CleanFrame();
+                yield return Capture(dir, "place" + rg + ".jpg");
+                GoTitle();
+            }
+            shotStartM = -1;
 
             Debug.Log("[Highway] Screenshots done");
             Application.Quit();

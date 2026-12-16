@@ -480,9 +480,15 @@ namespace Highway
             if (idx != lastPieceIndex)
             {
                 lastPieceIndex = idx;
-                var b = World.BiomeOf(idx);
+                var b = world.BiomeOf(idx);
                 Stats.Max("biome_" + (int)b, 1);
-                if (idx % World.BiomeChunks == 3 && idx > 10) ShowEvent(BiomeName(b).ToUpper(), 2.5f);
+                var rg = world.RegionAt(0f);
+                if (rg != lastRegion)
+                {
+                    lastRegion = rg;
+                    Sfx.I.Play("mission", 0.7f);
+                    ShowEvent("WELCOME TO " + Regions.Name(rg).ToUpper(), 3.5f);
+                }
             }
             bool tun = world.TunnelK(0f) > 0.5f;
             if (tun && !inTunnel) runTunnels++;

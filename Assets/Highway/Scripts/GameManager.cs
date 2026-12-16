@@ -380,8 +380,11 @@ namespace Highway
             ClearDamage();
             runSeed = race != null ? race.seed : daily ? Daily.Seed : UnityEngine.Random.Range(1, 1000000);
             UnityEngine.Random.InitState(runSeed);
-            world.ResetRoad(runSeed);
-            Visuals.I.SnapBiome(Biome.Country);
+            // start where you are on the road trip (dailies and ghost races: a fixed place, the same for everyone)
+            runStartM = shotStartM >= 0 ? shotStartM : race != null ? race.startM : daily ? Daily.StartMetres : Save.TotalMeters;
+            world.ResetRoad(runSeed, runStartM);
+            Visuals.I.SnapRegion(world.RegionAt(0f));
+            lastRegion = world.RegionAt(0f);
             ResetEvents();
             ResetEvents2();
             GhostStart(race);
@@ -408,6 +411,8 @@ namespace Highway
         }
 
         bool worldNightOn;
+        int runStartM, shotStartM = -1;
+        Region lastRegion;
 
         void ClearRun()
         {
@@ -465,6 +470,8 @@ namespace Highway
         public void GoTitle()
         {
             ClearRun();
+            world.ResetRoad(Random.Range(1, 100000), Save.TotalMeters); // the menu shows where you are
+            Visuals.I.SnapRegion(world.RegionAt(0f));
             screen = Screen2.Title;
             RefreshPlayerCar(Save.Car);
             ClearDamage();
@@ -527,7 +534,7 @@ namespace Highway
             world.SetWet(rainK);
             tunnelK = Mathf.MoveTowards(tunnelK, world.TunnelK(0f), dt * 2.5f);
             Visuals.I.tunnel = tunnelK;
-            Visuals.I.SetBiome(world.BiomeAt(0f), dt);
+            Visuals.I.SetRegion(world.RegionAt(0f), dt);
             Visuals.I.fogK = Mathf.MoveTowards(Visuals.I.fogK, 0f, dt);
             Visuals.I.dustK = Mathf.MoveTowards(Visuals.I.dustK, 0f, dt);
             Visuals.I.flash = 0f;
@@ -830,7 +837,9 @@ namespace Highway
             if (side == 1) { SpawnCar(lane, z); lastRow[1].Add(cars[cars.Count - 1]); return; }
             // oncoming: no lorries or emergency look-alikes, headlights on, facing you
             int[] types = { CarArt.Sedan, CarArt.Sedan, CarArt.Compact, CarArt.Van, CarArt.SportsT, CarArt.SuvT, CarArt.PickupT, CarArt.MuscleT, CarArt.Moto, CarArt.Bus, CarArt.Truck };
-            SpawnCar(lane, z, types[Random.Range(0, types.Length)]);
+            int ot = types[Random.Range(0, types.Length)];
+            if (Random.value < 0.45f) { var rt = RegionTraffic[(int)world.RegionAt(z)]; ot = rt[Random.Range(0, rt.Length)]; }
+            SpawnCar(lane, z, ot);
             var c = cars[cars.Count - 1];
             c.spd = OncomingSpeed; c.oncoming = true;
             c.t.rotation = Quaternion.Euler(0, 180f, 0);
@@ -852,6 +861,19 @@ namespace Highway
             return m;
         }
 
+        static readonly int[][] RegionTraffic =
+        {
+            new[] { CarArt.Sedan, CarArt.Compact, CarArt.Van },                                  // Home Town
+            new[] { CarArt.Van, CarArt.SuvT, CarArt.Compact },                                   // Lakeside
+            new[] { CarArt.Tractor, CarArt.Tractor, CarArt.PickupT, CarArt.PickupT },           // Old Mill
+            new[] { CarArt.Truck, CarArt.Truck, CarArt.Tanker, CarArt.Bus },                     // Harbour City
+            new[] { CarArt.PickupT, CarArt.SuvT, CarArt.Moto, CarArt.Moto },                     // Red Canyon
+            new[] { CarArt.SuvT, CarArt.SuvT, CarArt.PickupT },                                  // Frost Peak
+            new[] { CarArt.SportsT, CarArt.SportsT, CarArt.MuscleT, CarArt.Moto },               // Neon Bay
+            new[] { CarArt.SportsT, CarArt.SportsT, CarArt.Moto, CarArt.Compact },               // Gold Coast
+            new[] { CarArt.MuscleT, CarArt.Truck, CarArt.PickupT },                              // End of the Road
+        };
+
         static int PickLane(int mask)
         {
             int n = 0; for (int l = 0; l < 3; l++) if ((mask & (1 << l)) != 0) n++;
@@ -864,6 +886,7 @@ namespace Highway
         void SpawnCar(int l, float z, int forceType = -1)
         {
             int type = forceType >= 0 ? forceType : CarArt.TrafficTypes[Random.Range(0, CarArt.TrafficTypes.Length)];
+            if (forceType < 0 && Random.value < 0.45f) { var rt = RegionTraffic[(int)world.RegionAt(z)]; type = rt[Random.Range(0, rt.Length)]; } // each place's typical traffic
             if (forceType < 0 && Difficulty < 0.08f && (type == CarArt.Bus || type == CarArt.Truck || type == CarArt.Tanker)) type = CarArt.Sedan;
             Car c;
             if (carPool.Count > 0) { c = carPool[carPool.Count - 1]; carPool.RemoveAt(carPool.Count - 1); }
@@ -1125,6 +1148,7 @@ namespace Highway
             else if (phase < 0.55f) d = 1f - (phase - 0.42f) / 0.13f;
             else if (phase < 0.88f) d = 0f;
             else d = (phase - 0.88f) / 0.12f;
+            d = Visuals.I.RegionDaylight(d);
             if (daily && Daily.TodayRule == Daily.Rule.NightDrive) d = 0f;
             ApplyTimeOfDay(d, false);
 
@@ -1145,7 +1169,7 @@ namespace Highway
             tunnelK = Mathf.MoveTowards(tunnelK, world.TunnelK(0f), dt * 2.5f);
             world.SetWet(snowing ? 0f : rainK);
             Visuals.I.tunnel = tunnelK;
-            Visuals.I.SetBiome(biome, dt);
+            Visuals.I.SetRegion(world.RegionAt(0f), dt);
 
             float m = speed * dt;
             if (daylight < 0.35f) nightM += m;
