@@ -770,7 +770,8 @@ namespace Highway
         }
 
         /// <summary>Soft glow quads: tail lights, and headlight beams on the road (night).</summary>
-        public static void Glows(MB mb, int body, bool headBeams)
+        /// <param name="oncoming">Oncoming traffic: bright headlight glows facing you and stronger beams, so they read well at night.</param>
+        public static void Glows(MB mb, int body, bool headBeams, bool oncoming = false)
         {
             var hs = HalfSize(body);
             float hw = hs.y - 0.3f, back = -hs.x - 0.06f, front = hs.x + 0.05f;
@@ -791,7 +792,19 @@ namespace Highway
                 // headlight pool on the road: straight ahead, widening a little, faint near the car,
                 // brightest a few metres out and fading away (no crossing beams)
                 Vector3 h = new Vector3(s * hw, 0.04f, front);
-                Color c0 = new Color(1f, 0.96f, 0.85f, 0.02f), c1 = new Color(1f, 0.96f, 0.85f, 0.075f), c2 = new Color(1f, 0.96f, 0.85f, 0f);
+                float bk = oncoming ? 2.2f : 1f;
+                Color c0 = new Color(1f, 0.96f, 0.85f, 0.02f * bk), c1 = new Color(1f, 0.96f, 0.85f, 0.075f * bk), c2 = new Color(1f, 0.96f, 0.85f, 0f);
+                if (oncoming)
+                {
+                    // headlight glow facing the other way's drivers: white core, soft warm edge
+                    Vector3 hc = new Vector3(s * hw, ty, front + 0.04f);
+                    Color core = new Color(1f, 0.97f, 0.9f, 0.75f), edge = new Color(1f, 0.92f, 0.75f, 0f);
+                    for (int k = 0; k < 16; k++)
+                    {
+                        float q0 = k * Mathf.PI / 8f, q1 = (k + 1) * Mathf.PI / 8f;
+                        mb.TriC(hc, hc + new Vector3(Mathf.Cos(q0) * 0.62f, Mathf.Sin(q0) * 0.36f, 0), hc + new Vector3(Mathf.Cos(q1) * 0.62f, Mathf.Sin(q1) * 0.36f, 0), core, edge, edge);
+                    }
+                }
                 Vector3 a0v = h + new Vector3(-0.3f, 0, 0.2f), a1v = h + new Vector3(0.3f, 0, 0.2f);
                 Vector3 b0 = h + new Vector3(-0.75f + s * 0.25f, 0, 6f), b1 = h + new Vector3(0.75f + s * 0.25f, 0, 6f);
                 Vector3 e0 = h + new Vector3(-1.3f + s * 0.6f, 0, 20f), e1 = h + new Vector3(1.3f + s * 0.6f, 0, 20f);

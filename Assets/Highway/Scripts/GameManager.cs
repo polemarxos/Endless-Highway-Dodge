@@ -834,8 +834,22 @@ namespace Highway
             var c = cars[cars.Count - 1];
             c.spd = OncomingSpeed; c.oncoming = true;
             c.t.rotation = Quaternion.Euler(0, 180f, 0);
+            c.glow.GetComponent<MeshFilter>().sharedMesh = OncomingGlow(c.type);
             c.glow.SetActive(nightOn); // lights only at night or in tunnels, like everyone else
             lastRow[0].Add(c);
+        }
+
+        readonly Dictionary<int, Mesh> oncomingGlows = new Dictionary<int, Mesh>();
+        Mesh OncomingGlow(int type)
+        {
+            if (!oncomingGlows.TryGetValue(type, out var m))
+            {
+                var gb = new MB();
+                CarArt.Glows(gb, type, true, true);
+                m = gb.Build("oncglow" + type);
+                oncomingGlows[type] = m;
+            }
+            return m;
         }
 
         static int PickLane(int mask)
