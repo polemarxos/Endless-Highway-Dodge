@@ -147,10 +147,10 @@ namespace Highway
                 for (int s = -1; s <= 1; s += 2)
                 {
                     Vector3 a0 = new Vector3(s * hw - 0.07f, y, back), a1 = new Vector3(s * hw + 0.07f, y, back);
-                    Vector3 b0 = new Vector3(s * hw - 0.02f, y - 0.05f, back - 9f), b1 = new Vector3(s * hw + 0.02f, y - 0.05f, back - 9f);
+                    Vector3 b0 = new Vector3(s * hw - 0.02f, y - 0.05f, back - 5.5f), b1 = new Vector3(s * hw + 0.02f, y - 0.05f, back - 5.5f);
                     mb.TriC(a0, a1, b1, c0, c0, c1); mb.TriC(a0, b1, b0, c0, c1, c1);
                     Vector3 v0 = new Vector3(s * hw, y - 0.06f, back), v1 = new Vector3(s * hw, y + 0.06f, back);
-                    Vector3 w0 = new Vector3(s * hw, y - 0.07f, back - 9f), w1 = new Vector3(s * hw, y - 0.03f, back - 9f);
+                    Vector3 w0 = new Vector3(s * hw, y - 0.07f, back - 5.5f), w1 = new Vector3(s * hw, y - 0.03f, back - 5.5f);
                     mb.TriC(v0, v1, w1, c0, c0, c1); mb.TriC(v0, w1, w0, c0, c1, c1);
                 }
                 trail.GetComponent<MeshFilter>().sharedMesh = mb.Build("trail");
@@ -175,7 +175,7 @@ namespace Highway
                 float u = (spec.wsTop + spec.roofEnd) * 0.5f;
                 // toppers face backwards toward the chase camera: hearts and faces are built facing -z
                 topper.transform.localPosition = new Vector3(0, spec.roof - 0.01f, spec.L * 0.5f - u * spec.L);
-                topper.transform.localScale = Vector3.one * Mathf.Clamp(spec.W / 1.8f, 0.85f, 1.15f);
+                topper.transform.localScale = Vector3.one * Mathf.Clamp(spec.W / 1.8f, 0.85f, 1.15f) * 0.75f;
             }
         }
 

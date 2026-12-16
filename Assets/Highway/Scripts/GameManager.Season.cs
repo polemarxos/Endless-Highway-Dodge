@@ -59,7 +59,7 @@ namespace Highway
         void EventUI()
         {
             Fill(new Rect(0, 0, VW, VH), new Color(0.04f, 0.04f, 0.06f, 0.95f));
-            Header("SEASONAL EVENTS", () => screen = eventBack);
+            Header("EVENTS", () => screen = eventBack);
             var now = Festival.Current;
             if (eventTab < 0) eventTab = now != Fest.None ? (int)now - 1 : 0;
             var f = (Fest)(eventTab + 1);
