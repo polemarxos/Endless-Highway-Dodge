@@ -239,7 +239,7 @@ namespace Highway
             RenderSettings.fogStartDistance = Mathf.Lerp(Mathf.Lerp(140f, 50f, rain), Mathf.Lerp(4f, 1f, fogBoost), heavy);
             RenderSettings.fogEndDistance = Mathf.Lerp(Mathf.Lerp(330f, 190f, rain), Mathf.Lerp(62f, 36f, fogBoost), heavy);
             sun.intensity += flash * 2.5f;
-            float amb = 1f - tunnel * 0.45f; // tunnels are dim, not black
+            float amb = 1f + tunnel * 1.1f; // tunnel surfaces are dark; inside, the tunnel lighting lifts them so you can see
             RenderSettings.ambientSkyColor = Color.Lerp(top, hor, 0.4f) * Mathf.Lerp(0.55f, 1.05f, dl) * amb;
             RenderSettings.ambientEquatorColor = hor * Mathf.Lerp(0.45f, 0.85f, dl) * amb;
             RenderSettings.ambientGroundColor = Color.Lerp(Pal.H("3C4A35"), cur.hills, 0.4f) * Mathf.Lerp(0.3f, 0.75f, dl) * amb;

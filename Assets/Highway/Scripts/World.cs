@@ -299,7 +299,14 @@ namespace Highway
                     RegionLandmarks(mb, gb, r, roadW, L, region, v);
                 }
             }
-            if (tunnel) TunnelPiece(mb, gb, roadW, L, kind);
+            if (tunnel)
+            {
+                TunnelPiece(mb, gb, roadW, L, kind);
+                // inside a tunnel the sun never reaches: dark surfaces, so it looks dark from outside too
+                float z0 = kind == Kind.TunnelIn ? 0f : -half, z1 = kind == Kind.TunnelOut ? 0f : half, xi = roadW * 0.5f + 2.9f;
+                float zlo = kind == Kind.TunnelIn ? z0 + 0.65f : z0 - 0.01f, zhi = kind == Kind.TunnelOut ? z1 - 0.65f : z1 + 0.01f; // behind the portal face
+                mb.Shade(p => p.z >= zlo && p.z <= zhi && Mathf.Abs(p.x) < xi && p.y < 7.05f, 0.3f);
+            }
             if (!tunnel && !bridge && region != Region.RedCanyon) Lamps(mb, gb, roadW, L, region == Region.NeonBay || region == Region.HarbourCity ? Biome.City : biome);
 
             body = mb.Build("road");

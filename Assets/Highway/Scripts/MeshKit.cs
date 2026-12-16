@@ -28,6 +28,13 @@ namespace Highway
 
         public int Count => v.Count;
 
+        /// <summary>Darkens the colour of every vertex inside a region (glowing vertices are left alone).</summary>
+        public void Shade(System.Func<Vector3, bool> inside, float k)
+        {
+            for (int i = 0; i < v.Count; i++)
+                if (c[i].a > 0.99f && inside(v[i])) c[i] = new Color(c[i].r * k, c[i].g * k, c[i].b * k, c[i].a);
+        }
+
         public void Tri(Matrix4x4 mx, Vector3 a, Vector3 b, Vector3 d, Color col, Vector3 outward)
         {
             if (Vector3.Dot(Vector3.Cross(b - a, d - a), outward) < 0f) { var tmp = b; b = d; d = tmp; }
