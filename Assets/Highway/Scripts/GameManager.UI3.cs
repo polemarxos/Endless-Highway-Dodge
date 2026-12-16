@@ -187,8 +187,9 @@ namespace Highway
             // you are here
             Vector2 me = P(curPlace);
             float bob = Mathf.Sin(Time.time * 4f) * 4f;
-            RR(new Rect(me.x - 26 + 44, me.y - 26 + bob, 52, 52), Primary, 26);
-            Icon(new Rect(me.x - 16 + 44, me.y - 16 + bob, 32, 32), "car", Color.white);
+            float side = me.x < inner.width * 0.5f ? -50f : 50f;   // on the side away from the place's label
+            RR(new Rect(me.x - 26 + side, me.y - 26 + bob, 52, 52), Primary, 26);
+            Icon(new Rect(me.x - 16 + side, me.y - 16 + bob, 32, 32), "car", Color.white);
             EndScroll(inner, "map", H);
         }
 

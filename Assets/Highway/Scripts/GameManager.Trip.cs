@@ -177,7 +177,7 @@ namespace Highway
 
         void ShelfUI()
         {
-            Fill(new Rect(0, 0, VW, VH), new Color(0.03f, 0.03f, 0.05f, 0.7f));
+            Fill(new Rect(0, 0, VW, VH), new Color(0.05f, 0.05f, 0.07f, 0.94f));
             Header("SOUVENIRS", () => screen = Screen2.Map);
             float y = TopInset + 130;
             Txt(new Rect(30, y, VW - 60, 40), Trip.SouvenirCount + " / " + Regions.Count + " COLLECTED  ·  ONE FROM EVERY PLACE ON THE ROAD TRIP", 21, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
