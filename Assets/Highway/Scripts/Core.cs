@@ -71,7 +71,6 @@ namespace Highway
         public const int Regular = 9;
         public const int LegendCar = 9;
 
-        public static readonly Color[] Paints = Concat(BasePaints, Cosmetics.ExtraPaints());
         static Color[] Concat(Color[] a, Color[] b) { var r = new Color[a.Length + b.Length]; a.CopyTo(r, 0); b.CopyTo(r, a.Length); return r; }
         static readonly Color[] BasePaints =
         {
@@ -86,6 +85,8 @@ namespace Highway
             Pal.H("B3121F"), Pal.H("D81B1B"), Pal.H("FF5AA5"), Pal.H("FF7A1A"), Pal.H("E0B000"), Pal.H("00B4D8"),
             // 27..44: three more paints per event (Cosmetics.ExtraPaints)
         };
+        // (declared after BasePaints: static fields initialise in order)
+        public static readonly Color[] Paints = Concat(BasePaints, Cosmetics.ExtraPaints());
         public const int FirstPrestigePaint = 19, FirstEventPaint = 21;
         public static string SpecialPaintHint(int p) => p >= FirstEventPaint ? "Seasonal event reward" : p >= FirstPrestigePaint ? "Prestige: finish more road trips" : "Earned on the road trip map";
         public const int PaintPrice = 150;
