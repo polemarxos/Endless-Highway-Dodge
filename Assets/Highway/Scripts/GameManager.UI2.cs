@@ -94,7 +94,7 @@ namespace Highway
                 Txt(new Rect(dr.x + 70, dr.y + 4, dr.width - 260, 36), "DAILY CHALLENGE", 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0.3f);
                 string sub = rule + "  ·  " + Daily.GoalText(Daily.Target).ToUpper() + (Daily.Played ? "  ·  BEST " + Daily.GoalShort(Daily.GoalBest) : "");
                 Txt(new Rect(dr.x + 70, dr.y + 36, dr.width - 260, 30), sub, 18, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleLeft, F.Semi, 0f);
-                Pill(new Rect(dr.xMax - 160, dr.y + 16, 144, 40), Gold, "coin", Color.black, "+150", 22, Color.black);
+                Pill(new Rect(dr.xMax - 160, dr.y + 16, 144, 40), Gold, "coin", Color.black, "+" + Daily.Reward, 22, Color.black);
             }
 
             // season pass strip
@@ -229,7 +229,7 @@ namespace Highway
         {
             int car = Save.Car;
             var area = new Rect(p.x + 8, p.y + 8, p.width - 16, p.height - 16);
-            const float H = 2020f;
+            float H = 2020f + SeasonalHeight();
             float oy = BeginScroll("looks", area, H);
             float w = area.width - 24, x = 12, y = oy + 10;
 
@@ -237,7 +237,7 @@ namespace Highway
             Section(ref y, x, w, "paint", "PAINT");
             int cols = 7;
             float cs = (w - (cols - 1) * 10) / cols;
-            int total = Cars.Paints.Length + 2;
+            int total = Cars.FirstEventPaint + 2;   // seasonal paints are under SEASONAL ITEMS
             for (int i = 0; i < total; i++)
             {
                 int paint = i == 0 ? -1 : i == 1 ? -2 : i - 2; // factory, signature, then paints
@@ -269,7 +269,7 @@ namespace Highway
             // rims
             Section(ref y, x, w, "gear", "RIMS");
             y = Options(car, "rim", Looks.RimNames, Looks.RimPrice, x, y, w);
-            Swatches(car, "rimc", CarArt.Custom.RimColors, x, y, w, Looks.RimColorNames);
+            Swatches(car, "rimc", CarArt.Custom.Base, x, y, w, Looks.RimColorNames);
             y += 70;
 
             // spoiler
@@ -331,6 +331,8 @@ namespace Highway
                 RefreshPlayerCar(car);
             }
             y += 100;
+
+            SeasonalLooks(ref y, x, w, car);
 
             // prestige looks (earned by finishing the road trip)
             Section(ref y, x, w, "crown", "PRESTIGE LOOKS");
@@ -401,7 +403,7 @@ namespace Highway
                     Looks.Set(car, kind, i); RefreshPlayerCar(car); Sfx.I.Play("click");
                 }
             }
-            if (names != null) Txt(new Rect(x + colors.Length * (s + 12) + 6, y, 200, s), names[Mathf.Clamp(cur, 0, names.Length - 1)].ToUpper(), 22, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
+            if (names != null && cur < names.Length) Txt(new Rect(x + colors.Length * (s + 12) + 6, y, 200, s), names[cur].ToUpper(), 22, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
         }
 
         // ---------- ghost race ----------

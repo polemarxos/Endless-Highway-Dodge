@@ -77,6 +77,7 @@ namespace Highway
         void ApplyRestore()
         {
             Prefs.Import(restoreData);
+            Cosmetics.Invalidate();
             CloudCode.Code = restoreCode;
             CloudCode.LastUpload = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             restoreState = 0; restoreData = null; cloudEdit = "";

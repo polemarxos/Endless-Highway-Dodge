@@ -157,7 +157,7 @@ namespace Highway
             var kind = KindOf(index, seed);
             var region = RegionOf(index);
             int v = kind == Kind.Normal ? Hash(index, seed) % Variants : 0;
-            long key = (((long)Festival.Current * 10 + (int)region) * 100 + (int)kind) * 100 + v;
+            long key = (((long)Festival.World * 10 + (int)region) * 100 + (int)kind) * 100 + v;
             if (!meshes.TryGetValue(key, out var m))
             {
                 BuildPiece(region, kind, v, out m, out var g);
@@ -291,7 +291,7 @@ namespace Highway
                 {
                     if (!RegionReplacesRoadside(region)) Roadside(mb, gb, r, roadW, L, biome, v);
                     RegionLandmarks(mb, gb, r, roadW, L, region, v);
-                    Decorate(mb, gb, new System.Random(v * 977 + (int)region * 31 + 5), roadW, L, Festival.Current, region, v);
+                    Decorate(mb, gb, new System.Random(v * 977 + (int)region * 31 + 5), roadW, L, Festival.World, region, v);
                 }
             }
             if (tunnel)

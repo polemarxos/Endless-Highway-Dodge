@@ -71,7 +71,9 @@ namespace Highway
         public const int Regular = 9;
         public const int LegendCar = 9;
 
-        public static readonly Color[] Paints =
+        public static readonly Color[] Paints = Concat(BasePaints, Cosmetics.ExtraPaints());
+        static Color[] Concat(Color[] a, Color[] b) { var r = new Color[a.Length + b.Length]; a.CopyTo(r, 0); b.CopyTo(r, a.Length); return r; }
+        static readonly Color[] BasePaints =
         {
             Pal.H("E53935"), Pal.H("FDD835"), Pal.H("1E88E5"), Pal.H("FF6D00"), Pal.H("26C6DA"),
             Pal.H("43A047"), Pal.H("8E24AA"), Pal.H("F5F5F5"), Pal.H("212121"), Pal.H("EC407A"),
@@ -82,6 +84,7 @@ namespace Highway
             Pal.H("C9A227"), Pal.H("1B2233"),
             // seasonal events (21..26): Christmas, Easter, Valentine's, Halloween, Chinese New Year, summer
             Pal.H("B3121F"), Pal.H("D81B1B"), Pal.H("FF5AA5"), Pal.H("FF7A1A"), Pal.H("E0B000"), Pal.H("00B4D8"),
+            // 27..44: three more paints per event (Cosmetics.ExtraPaints)
         };
         public const int FirstPrestigePaint = 19, FirstEventPaint = 21;
         public static string SpecialPaintHint(int p) => p >= FirstEventPaint ? "Seasonal event reward" : p >= FirstPrestigePaint ? "Prestige: finish more road trips" : "Earned on the road trip map";
@@ -108,7 +111,8 @@ namespace Highway
         public static readonly string[] LiveryNames = { "Plain", "Racing stripes", "Side stripe", "Flames", "Two-tone roof", "Race number" };
         public static readonly int[] LiveryPrice = { 0, 500, 400, 800, 400, 500 };
         public static readonly string[] GlowNames = { "Off", "Cyan", "Pink", "Green", "Orange", "Purple" };
-        public static readonly Color[] GlowColors = { Color.clear, Pal.H("00E5FF"), Pal.H("FF4FD8"), Pal.H("39FF6A"), Pal.H("FF9100"), Pal.H("9D5CFF") };
+        public static readonly Color[] GlowColors = Join(new[] { Color.clear, Pal.H("00E5FF"), Pal.H("FF4FD8"), Pal.H("39FF6A"), Pal.H("FF9100"), Pal.H("9D5CFF") }, Cosmetics.ExtraGlows()); // 6+ = seasonal
+        static Color[] Join(Color[] a, Color[] b) { var r = new Color[a.Length + b.Length]; a.CopyTo(r, 0); b.CopyTo(r, a.Length); return r; }
         public const int GlowPrice = 700;
         public static readonly Color[] Second = { Pal.H("FAFAFA"), Pal.H("212121"), Pal.H("FDD835"), Pal.H("E53935"), Pal.H("1E88E5") };
 
@@ -123,11 +127,22 @@ namespace Highway
         public static void OwnGlow() => S("own_glow", 1);
         public static string Plate { get => Prefs.GetString("plate", "HWY 777"); set { Prefs.SetString("plate", value); Prefs.Save(); } }
 
-        public static CarArt.Custom Custom(int car) => new CarArt.Custom
+        public static CarArt.Custom Custom(int car)
         {
-            rim = Get(car, "rim"), rimColor = Get(car, "rimc"), spoiler = Get(car, "spoiler"),
-            livery = Get(car, "livery"), number = Get(car, "num"), second = Second[Mathf.Clamp(Get(car, "second"), 0, Second.Length - 1)],
-        };
+            var cu = new CarArt.Custom
+            {
+                rim = Get(car, "rim"), rimColor = Get(car, "rimc"), spoiler = Get(car, "spoiler"),
+                livery = Get(car, "livery"), number = Get(car, "num"), second = Second[Mathf.Clamp(Get(car, "second"), 0, Second.Length - 1)],
+            };
+            // seasonal liveries: a pattern with its own colours
+            if (Cosmetics.Livery(cu.livery, out int pat, out Color a, out Color b, out Color c))
+            {
+                cu.livery = pat; cu.second = a;
+                if (pat == 3) cu.flame = new[] { a, b, c };
+            }
+            else if (cu.livery >= LiveryNames.Length) cu.livery = 0;
+            return cu;
+        }
         public static Color Glow(int car) => GlowColors[Mathf.Clamp(Get(car, "glow"), 0, GlowColors.Length - 1)];
     }
 
@@ -333,6 +348,7 @@ namespace Highway
         };
         // goal per rule: (type, target)
         static readonly Goal[] GoalOf = { Goal.NearMisses, Goal.NearMisses, Goal.Distance, Goal.Distance, Goal.Distance, Goal.Escapes, Goal.Rivals, Goal.Coins, Goal.Coins, Goal.Distance };
+        public const int Reward = 200;   // coins for reaching the daily goal
         static readonly int[] TargetOf = { 25, 15, 2500, 1800, 1500, 2, 2, 150, 250, 700 };
 
         public static string Key => System.DateTime.UtcNow.ToString("yyyyMMdd");

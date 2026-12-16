@@ -17,7 +17,12 @@ namespace Highway
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         AudioSource[] pool;
         int next;
-        AudioSource rain, wind, road, siren;
+        AudioSource rain, wind, road, siren, stormRain, stormWind, thunderA, thunderB, hornSrc;
+        bool thunderFlip;
+        float stormK;
+        // 0.8.1 sounds are synthesised on a worker thread at start, then swapped in
+        readonly Dictionary<string, float[]> ready = new Dictionary<string, float[]>();
+        volatile bool genDone;
         EngineSynth engine;
         readonly System.Random rng = new System.Random(11);
 
@@ -38,6 +43,12 @@ namespace Highway
             wind = Loop("wind", 0f);
             road = Loop("road", 0f);
             siren = Loop("sirenloop", 0f);
+            stormRain = Loop("rain", 0f);
+            stormWind = Loop("wind", 0f);
+            thunderA = gameObject.AddComponent<AudioSource>(); thunderA.playOnAwake = false;
+            thunderB = gameObject.AddComponent<AudioSource>(); thunderB.playOnAwake = false;
+            hornSrc = gameObject.AddComponent<AudioSource>(); hornSrc.playOnAwake = false;
+            new System.Threading.Thread(Generate) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal }.Start();
 
             var eg = new GameObject("Engine");
             eg.transform.SetParent(transform, false);
@@ -60,6 +71,76 @@ namespace Highway
             s.Play();
             return s;
         }
+
+        void Generate()
+        {
+            try
+            {
+                void Put(string k, float[] d) { lock (ready) ready[k] = d; }
+                Put("rain2", SoundGen.Rain(4, 0f));
+                Put("wind2", SoundGen.Wind(6, 0.3f));
+                Put("rainstorm", SoundGen.Rain(5, 1f));
+                Put("windstorm", SoundGen.Wind(7, 1f));
+                Put("thunder_near0", SoundGen.Thunder(1, 0.05f));
+                Put("thunder_near1", SoundGen.Thunder(11, 0.15f));
+                Put("thunder_mid0", SoundGen.Thunder(2, 0.45f));
+                Put("thunder_mid1", SoundGen.Thunder(12, 0.6f));
+                Put("thunder_far0", SoundGen.Thunder(3, 1f));
+                for (int h = 1; h <= 12; h++) Put("horn_e" + h, SoundGen.Horn(h));
+                Put("whoosh", SoundGen.PassBy(21));
+                Put("horn", SoundGen.CarHorn());
+                Put("road2", SoundGen.Road(22));
+            }
+            catch (Exception e) { Debug.LogWarning("[Highway] sound synthesis: " + e.Message); }
+            genDone = true;
+        }
+
+        /// <summary>Turns finished arrays into clips (main thread only) and swaps the loops over.</summary>
+        void Update()
+        {
+            if (ready.Count == 0) return;
+            KeyValuePair<string, float[]>[] items;
+            lock (ready) { items = new KeyValuePair<string, float[]>[ready.Count]; int i = 0; foreach (var kv in ready) items[i++] = kv; ready.Clear(); }
+            foreach (var kv in items)
+            {
+                var c = AudioClip.Create(kv.Key, kv.Value.Length, 1, SR, false);
+                c.SetData(kv.Value, 0);
+                clips[kv.Key] = c;
+                if (kv.Key == "rain2") Swap(rain, c);
+                else if (kv.Key == "wind2") Swap(wind, c);
+                else if (kv.Key == "rainstorm") Swap(stormRain, c);
+                else if (kv.Key == "windstorm") Swap(stormWind, c);
+                else if (kv.Key == "road2") Swap(road, c);
+            }
+        }
+
+        static void Swap(AudioSource s, AudioClip c)
+        {
+            float t = s.time;
+            s.clip = c; s.time = c.length > 0f ? t % c.length : 0f; s.Play();
+        }
+
+        /// <summary>Thunder from a strike at dist 0 (right here) .. 1 (far away). Has its own voices so it is never cut off.</summary>
+        public void Thunder(float dist)
+        {
+            string key = dist < 0.3f ? "thunder_near" + UnityEngine.Random.Range(0, 2) : dist < 0.75f ? "thunder_mid" + UnityEngine.Random.Range(0, 2) : "thunder_far0";
+            if (!clips.TryGetValue(key, out var c)) c = clips["thunder"];
+            var s = (thunderFlip = !thunderFlip) ? thunderA : thunderB;
+            s.clip = c;
+            s.volume = 1f - dist * 0.35f;
+            s.pitch = UnityEngine.Random.Range(0.92f, 1.05f);
+            s.Play();
+        }
+
+        /// <summary>Your horn (its own voice, so a long seasonal horn is never cut off).</summary>
+        public void Horn(string clip, float vol = 0.9f)
+        {
+            if (!clips.TryGetValue(clip, out var c)) c = clips["horn"];
+            hornSrc.clip = c; hornSrc.volume = vol; hornSrc.pitch = 1f; hornSrc.Play();
+        }
+
+        /// <summary>Storm strength 0..1: a heavier downpour and gusting wind on top of the normal rain.</summary>
+        public void Storm(float k, float dt) { stormK = Mathf.MoveTowards(stormK, k, dt * 0.4f); stormRain.volume = stormK * 0.42f; stormWind.volume = stormK * 0.3f; }
 
         public void ApplySettings() => AudioListener.volume = Save.Sound ? 1f : 0f;
 

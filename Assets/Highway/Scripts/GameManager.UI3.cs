@@ -29,7 +29,8 @@ namespace Highway
             Fill(new Rect(0, 0, VW, VH), new Color(0.02f, 0.03f, 0.05f, 0.6f));
             Header("RANKS", () => screen = Screen2.Title);
             float y = TopInset + 130;
-            ranksTab = Segmented(new Rect(24, y, VW - 48, 76), new[] { "TODAY", "WEEKLY ROUTE", "ALL TIME" }, ranksTab);
+            ranksTab = Mathf.Min(ranksTab, 1);
+            ranksTab = Segmented(new Rect(24, y, VW - 48, 76), new[] { "TODAY", "ALL TIME" }, ranksTab);
             y += 92;
 
             // what this board is
@@ -42,16 +43,7 @@ namespace Highway
                 Txt(new Rect(info.x + 24, info.y + 106, info.width - 260, 34), Daily.Played ? "Your best today: " + Daily.Best.ToString("N0") + " m" : "Not played yet today", 22, Gold, TextAnchor.MiddleLeft, F.Bold, 0f);
                 if (Btn(new Rect(info.xMax - 220, info.y + 40, 196, 72), "PLAY", Primary, "play", 28, true, 20)) StartDaily();
             }
-            else
-            {
-                if (ranksTab == 1)
-                {
-                    Txt(new Rect(info.x + 24, info.y + 4, info.width - 260, 40), WeeklyRouteText, 20, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-                    Txt(new Rect(info.x + 24, info.y + 40, info.width - 260, 40), "This week's route, same for everyone. New every Monday.", 18, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
-                    if (Btn(new Rect(info.xMax - 220, info.y + 10, 196, 64), "PLAY", Primary, "play", 26, true, 18)) StartWeekly();
-                }
-                else Txt(new Rect(info.x + 24, info.y, info.width - 48, info.height), "Best distance ever.", 22, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
-            }
+            else Txt(new Rect(info.x + 24, info.y, info.width - 48, info.height), "Best distance ever.", 22, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
             y = info.yMax + 16;
 
             // friends filter and list
@@ -62,7 +54,7 @@ namespace Highway
             if (Btn(new Rect(VW - 264, y + 6, 230, 52), "FRIENDS (" + Friends.Codes.Count + ")", Slate, null, 20, true, 16)) { friendsBack = Screen2.Ranks; screen = Screen2.Friends; }
             y += 76;
 
-            var list = Ranked(ranksTab);
+            var list = Ranked(ranksTab == 0 ? 0 : 2);
             if (friendsOnly) list = list.FindAll(e => e.mine || Friends.Is(e.id));
             int myRank = list.FindIndex(e => e.mine) + 1;
             Txt(new Rect(30, y, VW - 60, 36), (myRank > 0 ? "YOU ARE #" + myRank + " OF " + list.Count : list.Count + " DRIVERS") + "  ·  " + NetStatus.ToUpper(), 20, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
@@ -126,16 +118,13 @@ namespace Highway
             }
             y += 190;
 
-            // souvenirs and the weekly route
+            // souvenirs and the seasonal event
             var sv = new Rect(24, y, 300, 84);
             if (Btn(sv, "", Pal.H("6D4C2F"), null, 22, true, 20)) screen = Screen2.Shelf;
             Icon(new Rect(sv.x + 18, sv.y + 20, 44, 44), "gift", Gold);
             Txt(new Rect(sv.x + 72, sv.y + 6, 220, 40), "SOUVENIRS", 24, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
             Txt(new Rect(sv.x + 72, sv.y + 42, 220, 30), Trip.SouvenirCount + " / " + Regions.Count, 20, Gold, TextAnchor.MiddleLeft, F.Bold, 0f);
-            var wk = new Rect(sv.xMax + 12, y, VW - 48 - 312, 84);
-            if (Btn(wk, "", Pal.H("1E5AA8"), null, 22, true, 20)) StartWeekly();
-            Txt(new Rect(wk.x + 18, wk.y + 6, wk.width - 36, 40), "WEEKLY ROUTE  ·  PLAY", 22, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Txt(new Rect(wk.x + 18, wk.y + 42, wk.width - 36, 30), WeeklyRouteText + (Week.Best > 0 ? "  ·  best " + Week.Best.ToString("N0") + " m" : ""), 16, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleLeft, F.Semi, 0f);
+            EventButton(new Rect(sv.xMax + 12, y, VW - 48 - 312, 84));
             y += 100;
 
             // the route: Home Town at the bottom, the End of the Road at the top

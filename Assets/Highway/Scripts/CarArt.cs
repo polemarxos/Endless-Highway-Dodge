@@ -21,7 +21,10 @@ namespace Highway
         {
             public int rim, rimColor, spoiler, livery, number = 7;
             public Color second = Color.white;
-            public static readonly Color[] RimColors = { Pal.H("C9CED3"), Pal.H("1E1F22"), Pal.H("D4AF37"), Pal.H("B87333"), Pal.H("F4F8FB") }; // 4 = chrome (mastery 10)
+            public Color[] flame;   // seasonal flame colours
+            public static readonly Color[] Base = { Pal.H("C9CED3"), Pal.H("1E1F22"), Pal.H("D4AF37"), Pal.H("B87333"), Pal.H("F4F8FB") }; // 4 = chrome (mastery 10)
+            public static readonly Color[] RimColors = Join(Base, Cosmetics.ExtraRims()); // 5+ = seasonal
+            static Color[] Join(Color[] a, Color[] b) { var r = new Color[a.Length + b.Length]; a.CopyTo(r, 0); b.CopyTo(r, a.Length); return r; }
         }
 
         /// <summary>Traffic types that share a body shape with a player car.</summary>
@@ -482,6 +485,17 @@ namespace Highway
             return sec[3].x;
         }
 
+        static void Disc(MB mb, Vector3 c, Vector3 n, Vector3 u, Vector3 v, float r, Color col)
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                float a0 = k * Mathf.PI / 4f, a1 = (k + 1) * Mathf.PI / 4f;
+                Vector3 p0 = c + (u * Mathf.Cos(a0) + v * Mathf.Sin(a0)) * r, p1 = c + (u * Mathf.Cos(a1) + v * Mathf.Sin(a1)) * r;
+                mb.Tri(Matrix4x4.identity, c, p0, p1, col, n);
+                mb.Tri(Matrix4x4.identity, c, p1, p0, col, n);
+            }
+        }
+
         /// <summary>Spoilers, liveries and the door number.</summary>
         static void Decorate(MB mb, int body, Spec s, Color paint, Custom cu)
         {
@@ -528,7 +542,7 @@ namespace Highway
             else if (cu.livery == 3) // flames licking back from the front wheel arches
             {
                 var rnd = new System.Random(3);
-                Color[] fc = { Pal.H("F44336"), Pal.H("FF9800"), Pal.H("FFD54F") };
+                Color[] fc = cu.flame ?? new[] { Pal.H("F44336"), Pal.H("FF9800"), Pal.H("FFD54F") };
                 for (int layer = 0; layer < 3; layer++)
                     for (int k = 0; k < 7; k++)
                     {
@@ -560,6 +574,32 @@ namespace Highway
                             mb.Tri(Matrix4x4.identity, mid, p1, tip, fc[layer], new Vector3(sd, 0, 0));
                         }
                     }
+            }
+            else if (cu.livery == 6) // seasonal dots: confetti over the top and down the sides
+            {
+                var rnd = new System.Random(7);
+                for (int i = 1; i < Stations - 1; i++)
+                {
+                    float u = (i + 0.5f) / Stations;
+                    bool glass = (u > s.hoodEnd + 0.01f && u < s.wsTop) || (u > s.roofEnd && u < s.rearBase - 0.01f);
+                    var A = Sec(i);
+                    for (int d = 0; d < 3; d++)
+                    {
+                        float rr = 0.05f + (float)rnd.NextDouble() * 0.04f;
+                        if (!glass || top[i] <= s.belt + 0.14f)
+                        {
+                            float xx = ((float)rnd.NextDouble() * 2f - 1f) * (w * 0.62f);
+                            var c = new Vector3(xx, TopAt(A, xx) + 0.007f, A[0].z);
+                            Disc(mb, c, Vector3.up, Vector3.right, Vector3.forward, rr, sc);
+                        }
+                        for (int sd = -1; sd <= 1; sd += 2)
+                        {
+                            float yy = s.clear + 0.16f + (float)rnd.NextDouble() * (s.belt - s.clear - 0.3f);
+                            var c = new Vector3(sd * (SideAt(A, yy) + 0.008f), yy, A[0].z + ((float)rnd.NextDouble() - 0.5f) * 0.2f);
+                            Disc(mb, c, new Vector3(sd, 0, 0), Vector3.up, Vector3.forward, rr * 0.9f, sc);
+                        }
+                    }
+                }
             }
             // door number roundel
             if (cu.livery == 5)

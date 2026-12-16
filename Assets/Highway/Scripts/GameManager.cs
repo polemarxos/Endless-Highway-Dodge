@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Highway
 {
-    public enum Screen2 { Title, Garage, Missions, Settings, Run, Pause, Over, Ghosts, Awards, Ranks, Map, Season, Friends, Cloud, Shelf }
+    public enum Screen2 { Title, Garage, Missions, Settings, Run, Pause, Over, Ghosts, Awards, Ranks, Map, Season, Friends, Cloud, Shelf, Event }
 
     /// <summary>Run flow: driving, traffic, pickups, power-ups, near misses, fuel, crashes, day/night and rain.</summary>
     public partial class GameManager : MonoBehaviour
@@ -370,20 +370,19 @@ namespace Highway
 
         // ---------- run control ----------
 
-        public void StartRun(bool test = false, Ghost race = null, bool dailyRun = false, bool weeklyRun = false)
+        public void StartRun(bool test = false, Ghost race = null, bool dailyRun = false)
         {
             ClearRun();
             testDrive = test;
             daily = dailyRun && !test;
-            weekly = weeklyRun && !test && !daily;
             dailyGoalHit = false;
             RunCar = test && previewCar >= 0 ? previewCar : daily ? Daily.Car : Save.Car;
             screen = Screen2.Run;
             RefreshPlayerCar(RunCar);
             ClearDamage();
-            runSeed = daily ? Daily.Seed : weekly ? Trip.WeeklySeed : race != null ? race.seed : UnityEngine.Random.Range(1, 1000000);
+            runSeed = daily ? Daily.Seed : race != null ? race.seed : UnityEngine.Random.Range(1, 1000000);
             UnityEngine.Random.InitState(runSeed);
-            // start where you are on the road trip (dailies, weekly routes and ghost races: a fixed route, the same for everyone)
+            // start where you are on the road trip (dailies and ghost races: a fixed route, the same for everyone)
             SetupRoute(race, test);
             Visuals.I.SnapRegion(world.RegionAt(0f));
             lastRegion = world.RegionAt(0f);
@@ -472,6 +471,8 @@ namespace Highway
         public void GoTitle()
         {
             ClearRun();
+            Sfx.I.Storm(0f, 100f);
+            Festival.SetWorld(true);
             world.ResetRoad(Random.Range(1, 100000), Trip.Mine); // the menu shows where you are
             Visuals.I.SnapRegion(world.RegionAt(0f));
             screen = Screen2.Title;
@@ -495,7 +496,7 @@ namespace Highway
             else if (screen == Screen2.Over) { world.Scroll(0f); }
 
             bool running = screen == Screen2.Run;
-            Sfx.I.Drive(running && !crashed && screen != Screen2.Pause, screen == Screen2.Run || screen == Screen2.Pause ? speed : 16f, nitroT > 0f, screen == Screen2.Pause ? 0f : rainK, dt);
+            Sfx.I.Drive(running && !crashed && screen != Screen2.Pause, screen == Screen2.Run || screen == Screen2.Pause ? speed : 16f, nitroT > 0f, screen == Screen2.Pause ? 0f : rainK * (1f - tunnelK * 0.85f), dt);
             UpdatePopups(dt);
         }
 
@@ -510,6 +511,7 @@ namespace Highway
                 case Screen2.Friends: screen = friendsBack; break;
                 case Screen2.Cloud: screen = Screen2.Settings; break;
                 case Screen2.Shelf: screen = Screen2.Map; break;
+                case Screen2.Event: screen = eventBack; break;
                 case Screen2.Over: GoTitle(); break;
                 case Screen2.Title: Application.Quit(); break;
             }

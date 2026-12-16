@@ -22,7 +22,11 @@ namespace Highway
 
         void Start()
         {
+            // items earned on the event track (also catches up older saves)
+            var got = Cosmetics.Sync(Festival.Current);
+            if (got.Count > 0) Toast(Festival.Name(Festival.Current) + " track: " + got.Count + " items unlocked!");
             // the title screen shows where you are on the road trip
+            Festival.SetWorld(true);
             world.ResetRoad(Random.Range(1, 100000), Trip.Mine);
             Visuals.I.SnapRegion(world.RegionAt(0f));
             string dir = ShotsDir();
@@ -114,6 +118,7 @@ namespace Highway
             // a profile partway along the road trip, with a few souvenirs
             Prefs.SetInt("trip_v2", 1); Prefs.SetInt("trip_pos", 3); Prefs.SetInt("trip_dir", 0);
             for (int i = 0; i <= 3; i++) { Prefs.SetInt("souv_" + i, 1); Prefs.SetInt("trip_" + i, 1); }
+            Festival.SetWorld(true);
             world.ResetRoad(Random.Range(1, 100000), Trip.Mine);
             RefreshPlayerCar(Save.Car);
 
@@ -187,7 +192,38 @@ namespace Highway
             }
             yield return Frames(20);
             yield return Capture(dir, "festtitle.jpg");          // the event banner on the title screen
-            shotStartM = -1; shotRoute = null; Festival.Force = Fest.None;
+            shotStartM = -1; shotRoute = null;
+
+            // 0.8.1: the Christmas track partway done, and a car wearing seasonal items
+            Festival.Force = Fest.Christmas;
+            Festival.SetDriven(Fest.Christmas, 31400);
+            for (int s = 0; s < 15; s++) Prefs.SetInt("evi_1_" + s, 1);
+            Cosmetics.Invalidate();
+            screen = Screen2.Event; eventTab = 0; eventBack = Screen2.Title;
+            yield return Frames(20);
+            yield return Capture(dir, "event.jpg");
+            int c0 = Save.Car;
+            foreach (int slot in new[] { 2, 3, 4, 5, 8 }) { var it = Cosmetics.Get(Fest.Christmas, slot); if (!Cosmetics.Equipped(c0, it)) Cosmetics.Toggle(c0, it); }
+            Save.SetPaint(c0, Cosmetics.PaintIndex(0, 1));
+            screen = Screen2.Garage; garageTab = 2; previewCar = c0;
+            RefreshPlayerCar(c0);
+            yield return Frames(40);
+            yield return Capture(dir, "seasonal_car.jpg");
+            screen = Screen2.Title; previewCar = -1;
+            StartRun();
+            yield return Frames(150, true);
+            yield return CleanFrame();
+            yield return Capture(dir, "seasonal_drive.jpg");
+            GoTitle();
+            screen = Screen2.Ranks;
+            yield return Frames(20);
+            yield return Capture(dir, "ranks.jpg");
+            // a title theme from another event (Halloween) while Christmas is on
+            screen = Screen2.Title; Festival.Force = null; Cosmetics.Theme = (int)Fest.Halloween;
+            GoTitle();
+            yield return Frames(40);
+            yield return Capture(dir, "theme.jpg");
+            Cosmetics.Theme = 0; Festival.Force = Fest.None;
 
             Debug.Log("[Highway] Screenshots done");
             Application.Quit();

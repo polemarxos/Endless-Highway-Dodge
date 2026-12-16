@@ -41,11 +41,11 @@ namespace Highway
             dailyGoalHit = true;
             if (Daily.Complete())
             {
-                Save.Coins += 150;
+                Save.Coins += Daily.Reward;
                 Stats.Add("dailies");
                 SeasonXp(100);
                 Sfx.I.Play("mission");
-                ShowEvent("DAILY GOAL REACHED!  +150", 3f);
+                ShowEvent("DAILY GOAL REACHED!  +" + Daily.Reward, 3f);
             }
             else ShowEvent("DAILY GOAL REACHED AGAIN", 2f);
         }

@@ -11,7 +11,6 @@ namespace Highway
     /// </summary>
     public static class Festival
     {
-        public const int RewardMetres = 10000;
         public static Fest? Force;   // screenshots: a chosen event, or none
 
         static readonly DateTime[] LunarNewYear =
@@ -47,6 +46,10 @@ namespace Highway
 
         public static Fest Current => Force ?? On(DateTime.Now);
 
+        /// <summary>What the road is decorated for: the event on now, or on the title screen your chosen title theme.</summary>
+        public static Fest World = Fest.None;
+        public static void SetWorld(bool title) => World = title && Cosmetics.Theme > 0 && Force == null ? (Fest)Cosmetics.Theme : Current;
+
         public static string Name(Fest f) => f switch
         {
             Fest.Christmas => "Christmas",
@@ -70,25 +73,21 @@ namespace Highway
             Fest.Halloween => Pal.H("FF7A1A"), Fest.LunarNewYear => Pal.H("E0B000"), Fest.Summer => Pal.H("00B4D8"), _ => Color.white,
         };
 
-        /// <summary>The paint this event gives (paints 21–26).</summary>
-        public static int Paint(Fest f) => Cars.FirstEventPaint + (int)f - 1;
 
         /// <summary>This year's event key, so the 10 km starts again next year.</summary>
         static string Key(Fest f) => "fest_" + (int)f + "_" + (f == Fest.Christmas && DateTime.Now.Month == 1 ? DateTime.Now.Year - 1 : DateTime.Now.Year);
 
         public static int Driven(Fest f) => Prefs.GetInt(Key(f), 0);
+        public static void SetDriven(Fest f, int m) { Prefs.SetInt(Key(f), m); Prefs.Save(); }   // screenshots
 
-        /// <summary>Adds a run's distance. Returns true when the paint was just earned.</summary>
-        public static bool AddRun(int metres)
+        /// <summary>Adds a run's distance to the event track. Returns the items just earned.</summary>
+        public static System.Collections.Generic.List<string> AddRun(int metres)
         {
             var f = Current;
-            if (f == Fest.None || Force.HasValue || metres <= 0) return false;
-            int before = Driven(f), now = before + metres;
-            Prefs.SetInt(Key(f), now);
-            bool earned = before < RewardMetres && now >= RewardMetres && !Save.PaintOwned(Paint(f));
-            if (earned) Save.OwnPaint(Paint(f));
+            if (f == Fest.None || Force.HasValue || metres <= 0) return new System.Collections.Generic.List<string>();
+            Prefs.SetInt(Key(f), Driven(f) + metres);
             Prefs.Save();
-            return earned;
+            return Cosmetics.Sync(f);
         }
 
         /// <summary>A little light tint over the scene while the event is on.</summary>

@@ -46,7 +46,6 @@ namespace Highway
         {
             if (!string.IsNullOrEmpty(code))
             {
-                if (code[0] == 'W' && code.Length > 1) return Trip.Weekly(code.Substring(1));
                 if ((code[0] == 'F' || code[0] == 'R') && int.TryParse(code.Substring(1), out int p))
                     return Trip.From(Mathf.Clamp(p, 0, Regions.Count - 1), code[0] == 'R' ? 1 : 0);
             }
@@ -156,21 +155,5 @@ namespace Highway
         public static bool Souvenir(int place) => Prefs.GetInt("souv_" + place, 0) == 1;
         public static int SouvenirCount { get { int n = 0; for (int i = 0; i < Regions.Count; i++) if (Souvenir(i)) n++; return n; } }
         public static readonly string[] SouvenirNames = { "House keyring", "Fishing float", "Little windmill", "Ship's anchor", "Desert cactus", "Snow globe", "Neon sign", "Sea shell", "Road sign" };
-
-        // ---------- weekly route ----------
-
-        /// <summary>This week's route: 5 places in a random order, 1.5 km each, the same for everyone.</summary>
-        public static Route Weekly(string weekKey = null)
-        {
-            weekKey = weekKey ?? Week.Key;
-            int seed = weekKey.GetHashCode() & 0x7fffffff;
-            var r = new System.Random(seed);
-            var all = new List<Region>();
-            for (int i = 0; i < Regions.Count; i++) all.Add((Region)i);
-            var pick = new List<Region>();
-            for (int i = 0; i < 5; i++) { int k = r.Next(all.Count); pick.Add(all[k]); all.RemoveAt(k); }
-            return Route.Make("W" + weekKey, pick, new[] { 1500f, 1500f, 1500f, 1500f });
-        }
-        public static int WeeklySeed => (Week.Key.GetHashCode() & 0x7fffff) + 17;
     }
 }

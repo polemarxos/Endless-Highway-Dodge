@@ -221,7 +221,7 @@ namespace Highway
             if (hornT > 0f || crashed) return;
             hornT = HornCooldown;
             runHonks++;
-            if (CurCar.siren) Sfx.I.Play("siren", 0.7f); else Sfx.I.Play("horn", 0.9f);
+            if (CurCar.siren) Sfx.I.Play("siren", 0.7f); else Sfx.I.Horn(Cosmetics.HornClip);
             MoveOver(55f);
         }
 

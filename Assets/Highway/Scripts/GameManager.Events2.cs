@@ -25,7 +25,7 @@ namespace Highway
         // weather extremes
         public enum Wx { None, Fog, Sandstorm, Ice, Storm }
         public Wx weather;
-        float wxEnd, nextWeather, nextIce, iceT, lightningT, thunderT, flash;
+        float wxEnd, nextWeather, nextIce, iceT, lightningT, thunderT, flash, thunderDist;
         bool iceWarned;
 
         void ResetEvents2()
@@ -392,12 +392,15 @@ namespace Highway
                 lightningT -= dt;
                 if (lightningT <= 0f && tunnelK < 0.1f) // no lightning inside tunnels
                 {
-                    flash = 0.55f;
+                    // near strikes: a bright flash and the crack right away; far ones: a dim flicker, the rumble seconds later
+                    thunderDist = Random.value;
+                    flash = Mathf.Lerp(0.6f, 0.22f, thunderDist);
                     lightningT = Random.Range(6f, 12f);
-                    thunderT = Random.Range(0.3f, 1.6f);
+                    thunderT = 0.12f + thunderDist * thunderDist * 2.6f;
                 }
             }
-            if (thunderT > 0f) { thunderT -= dt; if (thunderT <= 0f) Sfx.I.Play("thunder", 0.9f, Random.Range(0.85f, 1.1f)); }
+            if (thunderT > 0f) { thunderT -= dt; if (thunderT <= 0f) Sfx.I.Thunder(Mathf.Clamp01(thunderDist + tunnelK * 0.5f)); }
+            Sfx.I.Storm(weather == Wx.Storm && screen == Screen2.Run ? 1f - tunnelK : 0f, dt);
             flash = Mathf.MoveTowards(flash, 0f, dt * 3f);
             Visuals.I.flash = flash;
         }

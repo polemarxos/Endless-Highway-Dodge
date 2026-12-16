@@ -5,13 +5,12 @@ namespace Highway
 {
     /// <summary>
     /// The road trip in play (0.8): reach the next place in one run to unlock it, the trip back, prestige rewards,
-    /// the souvenir shelf and the weekly route.
+    /// the souvenir shelf.
     /// </summary>
     public partial class GameManager
     {
         Route runRoute;
         bool tripRun;          // a normal run: it can move you along the road trip
-        public bool weekly;    // this week's route
         int lastRouteIndex;
         Route shotRoute;       // screenshots: drive a chosen route
 
@@ -22,12 +21,12 @@ namespace Highway
             Route rt;
             if (shotRoute != null) { rt = shotRoute; sm = Mathf.Max(0, shotStartM); }
             else if (daily) { rt = Trip.From(Daily.Place, 0); sm = 300; }
-            else if (weekly) rt = Trip.Weekly();
             else if (race != null) rt = Route.FromCode(race.route);
             else rt = Trip.Mine;
             runRoute = rt; runStartM = sm;
-            tripRun = !test && race == null && !daily && !weekly && shotRoute == null;
+            tripRun = !test && race == null && !daily && shotRoute == null;
             lastRouteIndex = rt.IndexAt(sm);
+            Festival.SetWorld(false);
             world.ResetRoad(runSeed, rt, sm);
         }
 
@@ -85,26 +84,46 @@ namespace Highway
 
         // ---------- prestige looks on the player's car ----------
 
-        GameObject goldPlate, trail;
+        GameObject platePanel, trail, topper;
+        int trailCar;
 
+        /// <summary>Plate panel, light trail and roof topper (prestige and seasonal looks).</summary>
         void PrestigeLooks(int car, int body, CarArt.Spec spec)
         {
+            // number plate: a seasonal plate, else the prestige gold plate, else the car's own
             bool gold = Prefs.GetInt("prest_plate", 0) == 1 && Prefs.GetInt("use_gold_plate", 1) == 1;
-            if (goldPlate == null)
+            bool seasonal = Cosmetics.Plate(out Color bg, out Color txt, out Color frame);
+            if (platePanel == null)
             {
-                goldPlate = new GameObject("GoldPlate");
-                goldPlate.transform.SetParent(player.transform, false);
-                goldPlate.layer = PlayerLayer;
-                var mb = new MB();
-                mb.Mat(0.85f, 1f);
-                Kit.Box(mb, Matrix4x4.identity, new Vector3(0.56f, 0.15f, 0.012f), Pal.H("D4AF37"));
-                goldPlate.AddComponent<MeshFilter>().sharedMesh = mb.Build("goldplate");
-                goldPlate.AddComponent<MeshRenderer>().sharedMaterial = player.GetComponent<MeshRenderer>().sharedMaterial;
+                platePanel = new GameObject("PlatePanel");
+                platePanel.transform.SetParent(player.transform, false);
+                platePanel.layer = PlayerLayer;
+                platePanel.AddComponent<MeshFilter>();
+                platePanel.AddComponent<MeshRenderer>().sharedMaterial = player.GetComponent<MeshRenderer>().sharedMaterial;
             }
-            goldPlate.SetActive(gold);
-            goldPlate.transform.localPosition = new Vector3(0, spec.clear + 0.3f, -spec.L * 0.5f - 0.018f);
+            platePanel.SetActive(gold || seasonal);
+            if (gold || seasonal)
+            {
+                var mb = new MB();
+                if (seasonal)
+                {
+                    mb.Mat(0.5f);
+                    Kit.Box(mb, Matrix4x4.identity, new Vector3(0.58f, 0.17f, 0.01f), frame);
+                    Kit.Box(mb, Matrix4x4.Translate(new Vector3(0, 0, -0.004f)), new Vector3(0.53f, 0.13f, 0.01f), bg);
+                }
+                else
+                {
+                    mb.Mat(0.85f, 1f);
+                    Kit.Box(mb, Matrix4x4.identity, new Vector3(0.56f, 0.15f, 0.012f), Pal.H("D4AF37"));
+                }
+                platePanel.GetComponent<MeshFilter>().sharedMesh = mb.Build("platepanel");
+            }
+            platePanel.transform.localPosition = new Vector3(0, spec.clear + 0.3f, -spec.L * 0.5f - 0.016f);
+            plate.color = seasonal ? txt : new Color(0.08f, 0.08f, 0.1f);
 
-            bool tr = Prefs.GetInt("prest_trail", 0) == 1 && Prefs.GetInt("use_trail", 1) == 1;
+            // light trail: a seasonal colour, or the prestige trail in the underglow colour
+            int tv = Looks.Get(car, "trail");
+            bool tr = TrailOn(car);
             if (trail == null)
             {
                 trail = new GameObject("Trail");
@@ -115,13 +134,14 @@ namespace Highway
                 mr.sharedMaterial = World.GlowMat;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            trail.SetActive(tr);
+            trailCar = car;
+            trail.SetActive(tr && TrailVisibleHere);
             if (tr)
             {
                 // two light ribbons streaming from the tail lights, fading away behind the car
                 var hs = CarArt.HalfSize(body);
                 float hw = hs.y - 0.3f, back = -hs.x - 0.1f, y = CarArt.TailY(body);
-                Color c = Looks.Glow(car).a > 0f ? Looks.Glow(car) : Pal.H("FF3355");
+                Color c = tv > 0 ? Cosmetics.TrailColor(tv) : Looks.Glow(car).a > 0f ? Looks.Glow(car) : Pal.H("FF3355");
                 Color c0 = new Color(c.r, c.g, c.b, 0.55f), c1 = new Color(c.r, c.g, c.b, 0f);
                 var mb = new MB();
                 for (int s = -1; s <= 1; s += 2)
@@ -135,10 +155,35 @@ namespace Highway
                 }
                 trail.GetComponent<MeshFilter>().sharedMesh = mb.Build("trail");
             }
+
+            // roof topper
+            int tp = Looks.Get(car, "topper");
+            if (topper == null)
+            {
+                topper = new GameObject("Topper");
+                topper.transform.SetParent(player.transform, false);
+                topper.layer = PlayerLayer;
+                topper.AddComponent<MeshFilter>();
+                topper.AddComponent<MeshRenderer>().sharedMaterial = player.GetComponent<MeshRenderer>().sharedMaterial;
+            }
+            topper.SetActive(tp > 0);
+            if (tp > 0)
+            {
+                var mb = new MB();
+                Cosmetics.BuildTopper(mb, tp);
+                topper.GetComponent<MeshFilter>().sharedMesh = mb.Build("topper");
+                float u = (spec.wsTop + spec.roofEnd) * 0.5f;
+                // toppers face backwards toward the chase camera: hearts and faces are built facing -z
+                topper.transform.localPosition = new Vector3(0, spec.roof - 0.01f, spec.L * 0.5f - u * spec.L);
+                topper.transform.localScale = Vector3.one * Mathf.Clamp(spec.W / 1.8f, 0.85f, 1.15f);
+            }
         }
 
-        /// <summary>The trail only shows while driving.</summary>
-        void TrailTick() { if (trail != null && trail.activeSelf != (screen == Screen2.Run && Prefs.GetInt("prest_trail", 0) == 1 && Prefs.GetInt("use_trail", 1) == 1)) trail.SetActive(!trail.activeSelf); }
+        bool TrailOn(int car) => Looks.Get(car, "trail") > 0 || (Prefs.GetInt("prest_trail", 0) == 1 && Prefs.GetInt("use_trail", 1) == 1);
+        bool TrailVisibleHere => screen == Screen2.Run || screen == Screen2.Garage;
+
+        /// <summary>The trail shows while driving and in the garage.</summary>
+        void TrailTick() { if (trail != null) { bool v = TrailOn(trailCar) && TrailVisibleHere; if (trail.activeSelf != v) trail.SetActive(v); } }
 
         void PrestigeToggle(ref float y, float x, float w, string label, string earned, string use, string how, int car)
         {
@@ -154,20 +199,6 @@ namespace Highway
                 { Prefs.SetInt(use, on ? 0 : 1); Prefs.Save(); RefreshPlayerCar(car); }
             }
             y += 84;
-        }
-
-        /// <summary>The seasonal event banner on the title screen.</summary>
-        void FestivalPill(Rect r)
-        {
-            var f = Festival.Current;
-            if (f == Fest.None) return;
-            Color c = Festival.ColorOf(f);
-            RR(r, new Color(c.r * 0.35f, c.g * 0.35f, c.b * 0.35f, 0.92f), r.height * 0.5f);
-            RRLine(r, c, r.height * 0.5f, 2f);
-            Icon(new Rect(r.x + 14, r.y + 9, r.height - 18, r.height - 18), Festival.IconOf(f), c);
-            int got = Mathf.Min(Festival.Driven(f), Festival.RewardMetres);
-            string t = Festival.Name(f).ToUpper() + " EVENT  ·  " + (Save.PaintOwned(Festival.Paint(f)) ? "PAINT EARNED" : "DRIVE 10 KM FOR ITS PAINT: " + (got / 1000f).ToString("0.0") + " / 10");
-            Txt(new Rect(r.x + r.height + 6, r.y, r.width - r.height - 20, r.height), t, 19, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
         }
 
         // ---------- souvenir shelf ----------
@@ -199,21 +230,6 @@ namespace Highway
                 Icon(new Rect(disc.x + 30, disc.y + 30, 100, 100), got ? SouvenirIcons[i] : "lock", got ? SouvenirCols[i] : new Color(1, 1, 1, 0.25f));
                 Txt(new Rect(c.x, c.y + 186, c.width, 34), got ? Trip.SouvenirNames[i].ToUpper() : "???", 21, got ? Color.white : Muted, TextAnchor.MiddleCenter, F.Bold, 0.3f);
                 Txt(new Rect(c.x, c.y + 218, c.width, 30), Regions.Name((Region)i), 18, Muted, TextAnchor.MiddleCenter, F.Semi, 0f);
-            }
-        }
-
-        // ---------- weekly route ----------
-
-        public void StartWeekly() => StartRun(false, null, false, true);
-
-        string WeeklyRouteText
-        {
-            get
-            {
-                var r = Trip.Weekly();
-                var names = new List<string>();
-                foreach (var p in r.Places) names.Add(Regions.Name(p));
-                return string.Join(" > ", names);
             }
         }
     }

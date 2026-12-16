@@ -210,7 +210,7 @@ namespace Highway
             Color sunCol = Color.Lerp(Pal.H("FF8A4C"), Pal.H("FFF1DC"), Mathf.Clamp01((dl - 0.35f) * 1.6f));
             sun.color = Color.Lerp(sunCol, Pal.H("8EA6FF"), Mathf.Clamp01(0.4f - dl) * 2.5f);
             if (cur.warm > 0f) sunCol = Color.Lerp(sunCol, Pal.H("FFD49A"), cur.warm * 0.6f);
-            sunCol *= Festival.Tint(Festival.Current);
+            sunCol *= Festival.Tint(Festival.World);
             sun.color = Color.Lerp(sun.color, sunCol, 0.5f);
             sun.intensity = Mathf.Lerp(0.12f, 1.25f, Mathf.Clamp01(dl * 1.3f)) * Mathf.Lerp(1f, 0.45f, rain) * (1f - tunnel * 0.6f);
             sun.shadowStrength = Mathf.Lerp(0.75f, 0.2f, rain) * Mathf.Clamp01(dl * 2f);

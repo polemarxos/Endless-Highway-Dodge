@@ -100,7 +100,7 @@ namespace Highway
 
         // ---------- end of run: progression ----------
 
-        /// <summary>Daily bonus, weekly best, car mastery and road-trip stops. Returns extra coins earned.</summary>
+        /// <summary>Daily bonus, car mastery, road-trip legs and seasonal events. Returns extra coins earned.</summary>
         int Progression()
         {
             int extra = 0;
@@ -110,7 +110,6 @@ namespace Highway
                 Daily.Submit(m, DailyGoalValue);
                 if (!dailyGoalHit && !Daily.Done) Toast("Daily goal: " + Daily.GoalShort(DailyGoalValue) + ". Try again!");
             }
-            else if (weekly) Week.Submit(m); // the weekly board is the weekly route
 
             int lvl = Mastery.Add(RunCar, m);
             if (lvl > 0)
@@ -119,8 +118,11 @@ namespace Highway
                 Toast(Cars.All[RunCar].name + " mastery level " + lvl + reward);
             }
             if (tripRun) Trip.SubmitLeg(LegProgress);
-            if (!testDrive && Festival.AddRun(m))
-                Toast(Festival.Name(Festival.Current) + " paint unlocked! Find it in LOOKS.");
+            if (!testDrive)
+            {
+                var got = Festival.AddRun(m);
+                if (got.Count > 0) Toast(Festival.Name(Festival.Current) + " track: " + (got.Count == 1 ? got[0] : got.Count + " new items") + "! Find them in LOOKS.");
+            }
             Stats.Add("escapes", runEscapes); Stats.Add("pits", runPits); Stats.Add("rivals", runRivals); Stats.Add("tolls", runTolls);
             SeasonXp(m / 10);
             PublishLb();
