@@ -73,10 +73,10 @@ namespace Highway
             // daily challenge
             var dr = new Rect(card.x + 18, card.y + 180, card.width - 36, 72);
             string rule = Daily.RuleNames[(int)Daily.TodayRule].ToUpper();
-            bool done = Daily.Played;
+            bool done = Daily.Done;
             // played today: a grey "completed" card with a tick and the time until tomorrow's challenge
             // (tap it to try to beat today's best)
-            if (Btn(dr, "", done ? Pal.H("374151") : Pal.H("0F766E"), null, 26, true, 22)) StartRun(false, null, true);
+            if (Btn(dr, "", done ? Pal.H("374151") : Pal.H("0F766E"), null, 26, true, 22)) StartDaily();
             if (done)
             {
                 var tick = new Rect(dr.x + 14, dr.y + 12, 48, 48);
@@ -91,7 +91,8 @@ namespace Highway
             {
                 Icon(new Rect(dr.x + 18, dr.y + 16, 40, 40), "flag", Color.white);
                 Txt(new Rect(dr.x + 70, dr.y + 4, dr.width - 260, 36), "DAILY CHALLENGE", 26, Color.white, TextAnchor.MiddleLeft, F.Bold, 0.3f);
-                Txt(new Rect(dr.x + 70, dr.y + 36, dr.width - 260, 30), rule + "  ·  " + Cars.All[Daily.Car].name.ToUpper(), 19, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleLeft, F.Semi, 0f);
+                string sub = rule + "  ·  " + Daily.GoalText(Daily.Target).ToUpper() + (Daily.Played ? "  ·  BEST " + Daily.GoalShort(Daily.GoalBest) : "");
+                Txt(new Rect(dr.x + 70, dr.y + 36, dr.width - 260, 30), sub, 18, new Color(1, 1, 1, 0.85f), TextAnchor.MiddleLeft, F.Semi, 0f);
                 Pill(new Rect(dr.xMax - 160, dr.y + 16, 144, 40), Gold, "coin", Color.black, "+150", 22, Color.black);
             }
 

@@ -175,7 +175,7 @@ namespace Highway
             new Look { hor = Pal.H("F2F5F8"), top = Pal.H("D7E2EE"), hills = Pal.H("E9EEF3"), warm = -0.2f },     // snow
         };
         Look cur = Looks[0];
-        public float tunnel, fogK, dustK, flash;
+        public float tunnel, fogK, dustK, flash, fogBoost;
 
         public void SetBiome(Biome b, float dt)
         {
@@ -227,8 +227,9 @@ namespace Highway
             cam.backgroundColor = hor;
             RenderSettings.fogColor = fogCol;
             float heavy = Mathf.Max(fogK, dustK);
-            RenderSettings.fogStartDistance = Mathf.Lerp(Mathf.Lerp(80f, 25f, rain), 4f, heavy);
-            RenderSettings.fogEndDistance = Mathf.Lerp(Mathf.Lerp(190f, 110f, rain), 62f, heavy);
+            // clear days see far (cars appear 240 m ahead); heavy weather closes in, and wild-weather dailies more so
+            RenderSettings.fogStartDistance = Mathf.Lerp(Mathf.Lerp(140f, 50f, rain), Mathf.Lerp(4f, 1f, fogBoost), heavy);
+            RenderSettings.fogEndDistance = Mathf.Lerp(Mathf.Lerp(330f, 190f, rain), Mathf.Lerp(62f, 36f, fogBoost), heavy);
             sun.intensity += flash * 2.5f;
             float amb = 1f - tunnel * 0.45f; // tunnels are dim, not black
             RenderSettings.ambientSkyColor = Color.Lerp(top, hor, 0.4f) * Mathf.Lerp(0.55f, 1.05f, dl) * amb;

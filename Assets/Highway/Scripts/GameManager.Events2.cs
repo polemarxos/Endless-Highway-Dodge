@@ -32,13 +32,15 @@ namespace Highway
         {
             activeEv = Ev.None;
             nextEvent = 700f + Random.value * 500f;
+            if (EventDay) nextEvent = 300f;
             ResetEvents3();
             cops.Clear(); chase = false; chaseT = bustT = 0f;
             runEscapes = runBusted = runPits = runTwoWay = 0;
             route = 0; routeEnd = 0f;
             twStart = twEnd = -1f; oncomingT = 0f;
             weather = Wx.None; wxEnd = 0f; nextWeather = 1100f + Random.value * 900f; iceT = 0f; flash = 0f; iceWarned = false;
-            if (daily && Daily.TodayRule == Daily.Rule.WildWeather) nextWeather = 250f;
+            if (daily && Daily.TodayRule == Daily.Rule.WildWeather) nextWeather = 150f;
+            Visuals.I.fogBoost = daily && Daily.TodayRule == Daily.Rule.WildWeather ? 1f : 0f;
         }
 
         // ---------- multipliers used by the spawner and coins ----------
@@ -55,7 +57,7 @@ namespace Highway
             return -1;
         }
 
-        float RouteCoinMul => (route > 0 ? 2f : 1f) * (OnOncoming ? 2f : 1f);
+        float RouteCoinMul => (route > 0 ? 2f : 1f) * (OnOncoming ? (DailyRule(Daily.Rule.OncomingRush) ? 3f : 2f) : 1f);
         float RowMul => (route > 0 ? 0.8f : route < 0 ? 1.15f : 1f) * (daily && Daily.TodayRule == Daily.Rule.RushHour ? 0.78f : 1f);
         float DoubleAdj => (route > 0 ? 0.2f : route < 0 ? -0.15f : 0f) + (daily && Daily.TodayRule == Daily.Rule.RushHour ? 0.15f : 0f);
 
@@ -118,7 +120,15 @@ namespace Highway
             {
                 var pool = new List<Ev> { Ev.Roadworks, Ev.Emergency, Ev.SpeedCam, Ev.SpeedCam, Ev.Fork, Ev.PitStop, Ev.Rival, Ev.Rival, Ev.Toll, Ev.Toll };
                 if (fuel / Mathf.Max(1f, tank) < 0.45f || damage > 0) { pool.Add(Ev.PitStop); pool.Add(Ev.PitStop); }
+                if (DailyRule(Daily.Rule.NoFuel)) pool.RemoveAll(x => x == Ev.PitStop);
                 var e = pool[Random.Range(0, pool.Count)];
+                // event days: mostly that day's event
+                if (Random.value < 0.8f)
+                {
+                    if (DailyRule(Daily.Rule.PoliceDay)) e = Ev.SpeedCam;
+                    else if (DailyRule(Daily.Rule.RivalDay)) e = Ev.Rival;
+                    else if (DailyRule(Daily.Rule.TollRun)) e = Ev.Toll;
+                }
                 StartEvent(e);
             }
 
@@ -144,10 +154,13 @@ namespace Highway
             UpdateWeatherEvents(dt);
         }
 
+        /// <summary>Police day, rival day and toll run: that event comes round much more often.</summary>
+        bool EventDay => DailyRule(Daily.Rule.PoliceDay) || DailyRule(Daily.Rule.RivalDay) || DailyRule(Daily.Rule.TollRun);
+
         void EndEvent()
         {
             activeEv = Ev.None;
-            nextEvent = dist + Random.Range(650f, 1200f);
+            nextEvent = dist + (EventDay ? Random.Range(250f, 450f) : Random.Range(650f, 1200f));
         }
 
         void StartEvent(Ev e)
@@ -318,7 +331,7 @@ namespace Highway
                 var opts = new List<Wx> { Wx.Fog };
                 if (b == Biome.Desert) opts = new List<Wx> { Wx.Sandstorm, Wx.Sandstorm, Wx.Fog };
                 if (b == Biome.Snow) { opts.Add(Wx.Ice); opts.Add(Wx.Ice); }
-                if (b != Biome.Desert && daylight < 0.6f) { opts.Add(Wx.Storm); opts.Add(Wx.Storm); }
+                if (b != Biome.Desert && (daylight < 0.6f || DailyRule(Daily.Rule.WildWeather))) { opts.Add(Wx.Storm); opts.Add(Wx.Storm); }
                 weather = opts[Random.Range(0, opts.Count)];
                 wxEnd = dist + Random.Range(600f, 900f);
                 nextIce = dist + 60f; iceWarned = false;
@@ -333,11 +346,11 @@ namespace Highway
             if (weather != Wx.None && (dist > wxEnd || (weather == Wx.Sandstorm && b != Biome.Desert) || (weather == Wx.Ice && b != Biome.Snow)))
             {
                 weather = Wx.None;
-                nextWeather = dist + (daily && Daily.TodayRule == Daily.Rule.WildWeather ? Random.Range(250f, 450f) : Random.Range(1400f, 2400f));
+                nextWeather = dist + (daily && Daily.TodayRule == Daily.Rule.WildWeather ? Random.Range(30f, 120f) : Random.Range(1400f, 2400f));
             }
 
             // fog / dust strength for the renderer
-            float fogT = weather == Wx.Fog ? 1f : weather == Wx.Storm ? 0.35f : 0f;
+            float fogT = weather == Wx.Fog ? 1f : weather == Wx.Storm ? (DailyRule(Daily.Rule.WildWeather) ? 0.6f : 0.35f) : 0f;
             float dustT = weather == Wx.Sandstorm ? 1f : 0f;
             Visuals.I.fogK = Mathf.MoveTowards(Visuals.I.fogK, fogT, dt * 0.35f);
             Visuals.I.dustK = Mathf.MoveTowards(Visuals.I.dustK, dustT, dt * 0.35f);

@@ -59,7 +59,7 @@ namespace Highway
             var c = new List<string>
             {
                 "snd", "eng", "vib", "cam", "tut", "coins", "best", "runs", "total_m", "car", "driver", "driver_id", "plate",
-                "own_glow", "steer", "lefty", "daily_last", "daily_streak", "daily_key", "daily_best", "week_key", "week_best",
+                "own_glow", "steer", "lefty", "daily_last", "daily_streak", "daily_key", "daily_best", "daily_done", "daily_gkey", "daily_gbest", "daily_prev_key", "daily_prev_best", "daily_rew_key", "week_key", "week_best",
                 "ghost_mine", "m_init", "m_done",
             };
             for (int i = 0; i < 40; i++)

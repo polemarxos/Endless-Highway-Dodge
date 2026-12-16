@@ -15,8 +15,8 @@ namespace Highway
 
         public class LbEntry
         {
-            public string id, name, dayKey, weekKey;
-            public int car, best, day, week;
+            public string id, name, dayKey, weekKey, prevKey;
+            public int car, best, day, week, prev;
             public bool mine;
         }
 
@@ -58,7 +58,7 @@ namespace Highway
             var e = new LbEntry
             {
                 id = id, name = J(text, "n"), car = Mathf.Clamp(JI(text, "c"), 0, Cars.All.Length - 1), best = JI(text, "b"),
-                dayKey = J(text, "dk"), day = JI(text, "ds"), weekKey = J(text, "wk"), week = JI(text, "ws"), mine = id == Save.DriverId,
+                dayKey = J(text, "dk"), day = JI(text, "ds"), weekKey = J(text, "wk"), week = JI(text, "ws"), prevKey = J(text, "pk"), prev = JI(text, "ps"), mine = id == Save.DriverId,
             };
             if (string.IsNullOrEmpty(e.name)) e.name = "Driver";
             board[id] = e;
@@ -71,7 +71,8 @@ namespace Highway
             string name = DriverLabel.Replace("\"", "'").Replace("\\", "");
             pendingLb = "{\"n\":\"" + name + "\",\"c\":" + RunCar + ",\"b\":" + Save.Best +
                         ",\"dk\":\"" + (Daily.Played ? Daily.Key : "") + "\",\"ds\":" + Daily.Best +
-                        ",\"wk\":\"" + Week.Key + "\",\"ws\":" + Week.Best + "}";
+                        ",\"wk\":\"" + Week.Key + "\",\"ws\":" + Week.Best +
+                        ",\"pk\":\"" + Daily.PrevKey + "\",\"ps\":" + Daily.PrevBest + "}";
             // show my own entry straight away
             board[Save.DriverId] = new LbEntry { id = Save.DriverId, name = DriverLabel, car = RunCar, best = Save.Best, dayKey = Daily.Played ? Daily.Key : "", day = Daily.Best, weekKey = Week.Key, week = Week.Best, mine = true };
             EnsureNet();
@@ -104,7 +105,8 @@ namespace Highway
             int m = (int)dist;
             if (daily)
             {
-                if (Daily.Submit(m)) { extra += 150; Toast("Daily challenge done: +150"); Stats.Add("dailies"); SeasonXp(100); }
+                Daily.Submit(m, DailyGoalValue);
+                if (!dailyGoalHit && !Daily.Done) Toast("Daily goal: " + Daily.GoalShort(DailyGoalValue) + ". Try again!");
             }
             else Week.Submit(m);
 

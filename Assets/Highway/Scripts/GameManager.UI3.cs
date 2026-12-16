@@ -26,9 +26,9 @@ namespace Highway
             if (ranksTab == 0)
             {
                 Txt(new Rect(info.x + 24, info.y + 10, info.width - 260, 40), "DAILY CHALLENGE: " + Daily.RuleNames[(int)Daily.TodayRule].ToUpper(), 24, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-                Txt(new Rect(info.x + 24, info.y + 46, info.width - 260, 60), Daily.RuleInfo[(int)Daily.TodayRule] + " Car: " + Cars.All[Daily.Car].name + ". Same road for everyone.", 20, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
+                Txt(new Rect(info.x + 24, info.y + 46, info.width - 260, 60), Daily.RuleInfo[(int)Daily.TodayRule] + " Goal: " + Daily.GoalText(Daily.Target) + ". Car: " + Cars.All[Daily.Car].name + "." + (Daily.Done ? " Completed!" : ""), 20, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
                 Txt(new Rect(info.x + 24, info.y + 106, info.width - 260, 34), Daily.Played ? "Your best today: " + Daily.Best.ToString("N0") + " m" : "Not played yet today", 22, Gold, TextAnchor.MiddleLeft, F.Bold, 0f);
-                if (Btn(new Rect(info.xMax - 220, info.y + 40, 196, 72), "PLAY", Primary, "play", 28, true, 20)) StartRun(false, null, true);
+                if (Btn(new Rect(info.xMax - 220, info.y + 40, 196, 72), "PLAY", Primary, "play", 28, true, 20)) StartDaily();
             }
             else
                 Txt(new Rect(info.x + 24, info.y, info.width - 48, info.height), ranksTab == 1 ? "Best distance this week (normal runs). Resets every Monday." : "Best distance ever.", 22, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
@@ -181,9 +181,9 @@ namespace Highway
             else if (OnOncoming) { tag = "ONCOMING SIDE  ·  COINS x2"; tc = new Color(0.85f, 0.45f, 0.05f, 0.92f); }
             else if (route > 0) { tag = "RISKY ROUTE  ·  COINS x2"; tc = new Color(0.75f, 0.12f, 0.12f, 0.9f); }
             else if (route < 0) { tag = "SAFE ROUTE"; tc = new Color(0.1f, 0.5f, 0.25f, 0.9f); }
-            else if (daily) { tag = "DAILY  ·  " + Daily.RuleNames[(int)Daily.TodayRule].ToUpper(); tc = new Color(0.06f, 0.46f, 0.43f, 0.9f); }
-            if (tag != null && raceGhost == null && !testDrive)
-                TagPill(top + 246, tc, chase ? "shield" : daily ? "flag" : "road", tag);
+            else if (daily) { tag = dailyGoalHit ? "DAILY GOAL REACHED" : "DAILY  ·  " + Daily.GoalShort(DailyGoalValue); tc = dailyGoalHit ? new Color(0.13f, 0.55f, 0.25f, 0.92f) : new Color(0.06f, 0.46f, 0.43f, 0.9f); }
+            if (tag != null && !testDrive && (raceGhost == null || daily))
+                TagPill(raceGhost != null ? top + 312 : top + 246, tc, chase ? "shield" : daily ? "flag" : "road", tag); // under the ghost gap in a daily ghost race
 
             // bust meter
             if (chase && bustT > 0.05f)

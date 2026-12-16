@@ -4,7 +4,7 @@
 
 A small Android endless driving game in Unity 6. You drive down a 3-lane highway, swipe to change lanes around the traffic, and pick up fuel cans before the tank runs out. The speed keeps going up.
 
-## Game (0.6.8)
+## Game (0.7.0)
 - **Swipe left/right** to change lanes. Traffic comes in rows, and there is always a lane you can reach.
 - **Fuel**: the tank drains as you drive (faster at high speed). Red fuel cans refill it. Run dry and you coast to a stop.
 - **Coins** in lines on the road, **near-miss bonus** for passing a car at the last moment, with combos.
@@ -26,6 +26,8 @@ A small Android endless driving game in Unity 6. You drive down a 3-lane highway
 - **Six lanes** (0.6): lanes 0–2 oncoming (left, `World.Oncoming`), 3–5 your way; `World.LaneX(l) = (l − 2.5)·3.2`, `LaneOf(x)`. Traffic rows are spawned per side (`SpawnRow(side)`, own freeMask/lastRow/timer), so each side always keeps a way through; oncoming cars at −15 m/s; both sides use the same row settings. Oncoming side: coins ×2, head-on near miss ×2 more. Biome every 25 pieces (1 km).
 - **Rival racer** (`GameManager.Events3.cs`): purple supercar from behind, rubber-banded, brakes behind traffic, never rams you; ahead of him at the finish banner (1.2 km) = +200. **Toll plaza**: 6 booths, your side 1–2 open, oncoming 1 open; islands and lowered arms are solid statics (`Car.solid`); traffic in closed lanes merges or queues; +25 through.
 - **Tutorial** (`GameManager.Tutorial.cs`): 5 steps, light traffic, no events, crashes forgiven in steps 1–3; skip / replay in Settings.
+- **Daily challenge** (0.7, `Core.cs` Daily + `GameManager.Daily.cs`): 10 rules (day % 10), each with a goal (distance / coins / near misses / rivals / escapes) that completes the daily when reached in one run (`daily_done`); distance is still the leaderboard score. Leader's ghost on `bg/highway/dghost/<id>` (tagged with the day) is raced in the daily. Yesterday's top 10 (from lb `dk/ds` or `pk/ps`) get 500/400/300/150 once (`daily_rew_key`).
+- **View distance**: SpawnZ 240 m, 12 road pieces (~400 m ahead), clear fog 140–330 m.
 - **Tuning** (`Progress.cs` Tuning, per car `tune_<car>_<part>`): Engine (+5% nitro boost, +12% pick-up), Tyres (+5% steering, grip on ice/rain), Fuel System (-5% fuel) per level, 5 levels.
 - **Season pass** (`Season`): monthly (UTC), 30 tiers x 250 XP; XP = 100/km, 50/mission, 100/daily; coins every tier, a tuning voucher every 5th, 3000 + voucher at 30.
 - **Cloud save** (`Prefs.cs` + `GameManager.UI4.cs`): every save key goes through `Prefs`, which remembers the key names; the whole save is posted retained on `bg/highway/save/<10-char private code>` a few seconds after it changes. Restore = subscribe to another code, show coins/best/km, replace.

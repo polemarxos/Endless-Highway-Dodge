@@ -298,34 +298,100 @@ namespace Highway
     }
 
     /// <summary>One shared challenge per day: same road, car and rule for everyone.</summary>
+    /// <summary>
+    /// The daily challenge: one road, car and rule for everyone, plus a goal. It only counts as completed
+    /// when the goal is reached in a single run (retry as often as you like). Ranked by best distance.
+    /// </summary>
     public static class Daily
     {
-        public enum Rule { RushHour, NightDrive, NitroRush, Thrifty, WildWeather }
-        public static readonly string[] RuleNames = { "Rush hour", "Night drive", "Nitro rush", "Thrifty", "Wild weather" };
+        public enum Rule { RushHour, NightDrive, NitroRush, Thrifty, WildWeather, PoliceDay, RivalDay, TollRun, OncomingRush, NoFuel }
+        public enum Goal { Distance, Coins, NearMisses, Rivals, Escapes }
+        public static readonly string[] RuleNames = { "Rush hour", "Night drive", "Nitro rush", "Thrifty", "Wild weather", "Police day", "Rival day", "Toll run", "Oncoming rush", "No fuel" };
         public static readonly string[] RuleInfo =
         {
             "Much heavier traffic.",
             "It is night the whole way.",
             "Nitro every 300 m, no shields or magnets.",
             "Fuel cans are rare.",
-            "Fog, ice and storms all the way.",
+            "Heavy fog, storms, sandstorms and ice, one after another.",
+            "Speed cameras everywhere: expect the police.",
+            "Rival racers keep challenging you.",
+            "Toll plaza after toll plaza.",
+            "Coins x3 on the oncoming side, and the coin trails are all there.",
+            "No fuel cans and no pit stops: one tank, how far can you go?",
         };
+        // goal per rule: (type, target)
+        static readonly Goal[] GoalOf = { Goal.NearMisses, Goal.NearMisses, Goal.Distance, Goal.Distance, Goal.Distance, Goal.Escapes, Goal.Rivals, Goal.Coins, Goal.Coins, Goal.Distance };
+        static readonly int[] TargetOf = { 25, 15, 2500, 1800, 1500, 2, 2, 150, 250, 700 };
+
         public static string Key => System.DateTime.UtcNow.ToString("yyyyMMdd");
+        public static string YesterdayKey => System.DateTime.UtcNow.AddDays(-1).ToString("yyyyMMdd");
         static int DayNo => (int)(System.DateTime.UtcNow.Date - new System.DateTime(2026, 1, 1)).TotalDays;
         public static int Seed => 7919 * DayNo + 104729;
-        public static Rule TodayRule => (Rule)(DayNo % 5);
+        public static Rule TodayRule => (Rule)(DayNo % 10);
+        public static Goal TodayGoal => GoalOf[(int)TodayRule];
+        public static int Target => TargetOf[(int)TodayRule];
         public static int Car => (DayNo * 7 + 3) % Cars.All.Length;
-        public static int Best => Prefs.GetString("daily_key", "") == Key ? Prefs.GetInt("daily_best", 0) : 0;
-        public static bool Played => Prefs.GetString("daily_key", "") == Key;
-        /// <summary>Records a score; returns true on the first run of the day (bonus).</summary>
-        public static bool Submit(int metres)
+
+        public static string GoalText(int target)
         {
-            bool first = !Played;
-            if (first) { Prefs.SetString("daily_key", Key); Prefs.SetInt("daily_best", 0); }
-            if (metres > Prefs.GetInt("daily_best", 0)) Prefs.SetInt("daily_best", metres);
-            Prefs.Save();
-            return first;
+            switch (TodayGoal)
+            {
+                case Goal.Distance: return "Drive " + target.ToString("N0") + " m";
+                case Goal.Coins: return "Earn " + target + " coins in one run";
+                case Goal.NearMisses: return target + " near misses in one run";
+                case Goal.Rivals: return "Beat " + target + " rivals in one run";
+                default: return "Escape the police " + target + " times in one run";
+            }
         }
+        public static string GoalShort(int v) => TodayGoal == Goal.Distance ? v.ToString("N0") + " / " + Target.ToString("N0") + " M"
+            : v + " / " + Target + (TodayGoal == Goal.Coins ? " COINS" : TodayGoal == Goal.NearMisses ? " NEAR MISSES" : TodayGoal == Goal.Rivals ? " RIVALS" : " ESCAPES");
+
+        static bool Today(string k) => Prefs.GetString(k, "") == Key;
+        public static int Best => Today("daily_key") ? Prefs.GetInt("daily_best", 0) : 0;
+        public static bool Played => Today("daily_key");
+        public static bool Done => Today("daily_done");
+        /// <summary>Best goal progress in a single run today.</summary>
+        public static int GoalBest => Today("daily_gkey") ? Prefs.GetInt("daily_gbest", 0) : 0;
+
+        /// <summary>Records a run's distance (leaderboard) and goal progress.</summary>
+        public static void Submit(int metres, int goalValue)
+        {
+            if (!Played)
+            {
+                // keep yesterday's result: the top-10 reward is worked out from it
+                string old = Prefs.GetString("daily_key", "");
+                if (old != "") { Prefs.SetString("daily_prev_key", old); Prefs.SetInt("daily_prev_best", Prefs.GetInt("daily_best", 0)); }
+                Prefs.SetString("daily_key", Key); Prefs.SetInt("daily_best", 0);
+            }
+            if (metres > Prefs.GetInt("daily_best", 0)) Prefs.SetInt("daily_best", metres);
+            if (!Today("daily_gkey")) { Prefs.SetString("daily_gkey", Key); Prefs.SetInt("daily_gbest", 0); }
+            if (goalValue > Prefs.GetInt("daily_gbest", 0)) Prefs.SetInt("daily_gbest", goalValue);
+            Prefs.Save();
+        }
+
+        /// <summary>Marks today's goal as reached. True the first time (pays the bonus).</summary>
+        public static bool Complete()
+        {
+            if (Done) return false;
+            Prefs.SetString("daily_done", Key);
+            Prefs.Save();
+            return true;
+        }
+
+        /// <summary>My distance in yesterday's daily, or 0.</summary>
+        public static int YesterdayBest
+        {
+            get
+            {
+                string y = YesterdayKey;
+                if (Prefs.GetString("daily_key", "") == y) return Prefs.GetInt("daily_best", 0);
+                if (Prefs.GetString("daily_prev_key", "") == y) return Prefs.GetInt("daily_prev_best", 0);
+                return 0;
+            }
+        }
+        public static int PrevBest => Prefs.GetInt("daily_prev_best", 0);
+        public static string PrevKey => Prefs.GetString("daily_prev_key", "");
     }
 
     public static class Week

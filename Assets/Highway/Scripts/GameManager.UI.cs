@@ -582,8 +582,8 @@ namespace Highway
                 int lv = Mastery.Level(RunCar);
                 int rs = RoadTrip.Reached;
                 string trip = rs < RoadTrip.Stops.Length - 1 ? (RoadTrip.Stops[rs + 1].km - RoadTrip.Km).ToString("0.0") + " km to " + RoadTrip.Stops[rs + 1].name : "Road trip complete";
-                string line = daily ? "DAILY CHALLENGE DONE  ·  TODAY'S BEST " + Daily.Best.ToString("N0") + " M" : Cars.All[RunCar].name.ToUpper() + " LV " + lv + "  ·  " + trip;
-                Txt(new Rect(r.x, r.yMax + 8, r.width, 34), line, 21, daily ? Pal.H("5EEAD4") : Gold, TextAnchor.MiddleCenter, F.Bold, 0.5f);
+                string line = daily ? (Daily.Done ? "DAILY COMPLETED  ·  TODAY'S BEST " + Daily.Best.ToString("N0") + " M" : "DAILY GOAL: " + Daily.GoalShort(DailyGoalValue) + "  ·  TRY AGAIN") : Cars.All[RunCar].name.ToUpper() + " LV " + lv + "  ·  " + trip;
+                Txt(new Rect(r.x, r.yMax + 8, r.width, 34), line, 21, daily ? (Daily.Done ? Pal.H("86EFAC") : Pal.H("FCA5A5")) : Gold, TextAnchor.MiddleCenter, F.Bold, 0.5f);
             }
             int cl = Missions.Claimable;
             if (cl > 0) Pill(new Rect(VW * 0.5f - 230, r.yMax + 50, 460, 56), new Color(0.55f, 0.36f, 0.96f, 0.3f), "flag", Pal.H("C4B5FD"), cl + (cl == 1 ? " MISSION" : " MISSIONS") + " READY TO CLAIM", 26, Color.white);

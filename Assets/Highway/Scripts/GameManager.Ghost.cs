@@ -23,6 +23,7 @@ namespace Highway
             public int dist, seed, car, paint;
             public List<Vector2> samples = new List<Vector2>(); // (distance, x) every GhostStep seconds
             public bool mine;
+            public string dayKey; // daily-challenge ghosts: the day they were driven
 
             public string ToJson()
             {
@@ -34,7 +35,7 @@ namespace Highway
                     bytes[i * 6] = (byte)d; bytes[i * 6 + 1] = (byte)(d >> 8); bytes[i * 6 + 2] = (byte)(d >> 16); bytes[i * 6 + 3] = (byte)(d >> 24);
                     bytes[i * 6 + 4] = (byte)x; bytes[i * 6 + 5] = (byte)(x >> 8);
                 }
-                return "{\"n\":\"" + Esc(name) + "\",\"d\":" + dist + ",\"s\":" + seed + ",\"c\":" + car + ",\"p\":" + paint + ",\"v\":1,\"g\":\"" + Convert.ToBase64String(bytes) + "\"}";
+                return "{\"n\":\"" + Esc(name) + "\",\"d\":" + dist + ",\"s\":" + seed + ",\"c\":" + car + ",\"p\":" + paint + ",\"v\":1,\"k\":\"" + Esc(dayKey) + "\",\"g\":\"" + Convert.ToBase64String(bytes) + "\"}";
             }
 
             static string Esc(string s) => (s ?? "").Replace("\\", "").Replace("\"", "'");
@@ -43,7 +44,7 @@ namespace Highway
             {
                 try
                 {
-                    var g = new Ghost { id = id, name = Str(j, "n"), dist = Int(j, "d"), seed = Int(j, "s"), car = Int(j, "c"), paint = Int(j, "p") };
+                    var g = new Ghost { id = id, name = Str(j, "n"), dist = Int(j, "d"), seed = Int(j, "s"), car = Int(j, "c"), paint = Int(j, "p"), dayKey = Str(j, "k") };
                     var b = Convert.FromBase64String(Str(j, "g"));
                     for (int i = 0; i + 5 < b.Length; i += 6)
                     {
@@ -99,7 +100,7 @@ namespace Highway
             if (mq != null && (mq.state == Mqtt.St.Connected || mq.state == Mqtt.St.Connecting)) return;
             mq?.Close();
             mq = new Mqtt();
-            ghostSub = false; lbSub = false;
+            ghostSub = false; lbSub = false; dghostSub = false; lbSubT = 0f;
             mq.Connect(NetHost, NetPort, "hwd-" + Save.DriverId + "-" + UnityEngine.Random.Range(0, 9999), null);
         }
 
@@ -112,12 +113,14 @@ namespace Highway
                 if (!ghostSub) { mq.Subscribe(GhostTopic + "+"); ghostSub = true; }
                 if (pendingPublish != null) { mq.Publish(GhostTopic + Save.DriverId, pendingPublish, true); pendingPublish = null; }
                 LbTick();
+                DailyNetTick();
             }
             int n = 0;
             while (n++ < 40 && mq.TryGet(out var topic, out var text))
             {
                 if (CloudMessage(topic, text)) continue;
                 if (LbMessage(topic, text)) continue;
+                if (DailyGhostMessage(topic, text)) continue;
                 if (!topic.StartsWith(GhostTopic)) continue;
                 string id = topic.Substring(GhostTopic.Length);
                 if (string.IsNullOrEmpty(text)) { ghosts.Remove(id); continue; }
@@ -212,6 +215,7 @@ namespace Highway
             if (ghostCar != null) ghostCar.SetActive(false);
             if (testDrive) return;
             if (raceGhost != null && ghostBeaten && !raceGhost.mine) Stats.Add("ghostwins");
+            DailyGhostEnd();
             var mine = MyGhost;
             if (rec.Count < 10 || (mine != null && mine.dist >= (int)dist)) return;
             rec.Add(new Vector2(dist, px));

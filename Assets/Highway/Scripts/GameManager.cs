@@ -16,7 +16,7 @@ namespace Highway
 
         // ---------- tuning ----------
         const float TrafficSpeed = 14f;
-        const float SpawnZ = 150f;
+        const float SpawnZ = 240f; // cars appear further ahead (was 150)
         const float StartSpeed = 22f, MaxSpeedGain = 34f;
         const float NitroMul = 1.55f;
         const float FuelCan = 35f;
@@ -95,8 +95,8 @@ namespace Highway
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 70f;
-            RenderSettings.fogEndDistance = 175f;
+            RenderSettings.fogStartDistance = 140f;
+            RenderSettings.fogEndDistance = 330f;
 
             world = new GameObject("World").AddComponent<World>();
             new GameObject("Visuals").AddComponent<Visuals>().Init(cam);
@@ -373,6 +373,7 @@ namespace Highway
             ClearRun();
             testDrive = test;
             daily = dailyRun && !test;
+            dailyGoalHit = false;
             RunCar = test && previewCar >= 0 ? previewCar : daily ? Daily.Car : Save.Car;
             screen = Screen2.Run;
             RefreshPlayerCar(RunCar);
@@ -386,7 +387,7 @@ namespace Highway
             GhostStart(race);
             if (test) { Stats.Add("testdrive"); ShowEvent("TEST DRIVE: " + CurCar.name.ToUpper(), 3f); }
             else if (race != null) ShowEvent("GHOST RACE vs " + race.name.ToUpper() + "  (" + race.dist.ToString("N0") + " m)", 3.5f);
-            else if (daily) ShowEvent("DAILY CHALLENGE: " + Daily.RuleNames[(int)Daily.TodayRule].ToUpper() + "  ·  " + Cars.All[RunCar].name.ToUpper(), 3.5f);
+            if (daily) ShowEvent("DAILY: " + Daily.RuleNames[(int)Daily.TodayRule].ToUpper() + "  ·  GOAL: " + Daily.GoalText(Daily.Target).ToUpper() + (race != null ? "  ·  BEAT " + race.name.ToUpper() + "'S GHOST" : ""), 4f);
             speed = StartSpeed; dist = 0f;
             tank = Upgrades.TankSize; fuel = tank;
             coinsRun = 0f; nearMisses = overtakes = fuelCans = powerUsed = combo = 0;
@@ -554,6 +555,7 @@ namespace Highway
         {
             if (tutorialT > 0f) tutorialT -= dt;
             TutorialTick(dt);
+            DailyTick();
             HandleInput();
 
             // ----- speed and fuel -----
@@ -800,10 +802,10 @@ namespace Highway
             if (side == 0)
             {
                 // the oncoming side tempts you with coin trails
-                if (Random.value < 0.3f) { int n = Random.Range(4, 7); for (int i = 0; i < n; i++) SpawnPick(PCoin, pl, pz - i * 3.2f); }
+                if (Random.value < (DailyRule(Daily.Rule.OncomingRush) ? 0.65f : 0.3f)) { int n = Random.Range(4, 7); for (int i = 0; i < n; i++) SpawnPick(PCoin, pl, pz - i * 3.2f); }
                 return;
             }
-            if (dist >= nextFuel)
+            if (dist >= nextFuel && !DailyRule(Daily.Rule.NoFuel))
             {
                 SpawnPick(PFuel, pl, pz);
                 nextFuel = dist + Upgrades.FuelGap * Random.Range(0.85f, 1.15f) * (daily && Daily.TodayRule == Daily.Rule.Thrifty ? 1.7f : 1f);
@@ -815,7 +817,7 @@ namespace Highway
                 SpawnPick(k, pl, pz);
                 nextPower = dist + (rush ? 300f : Random.Range(550f, 900f));
             }
-            else if (dist >= nextCoins)
+            else if (dist >= nextCoins && !DailyRule(Daily.Rule.OncomingRush))
             {
                 int n = Random.Range(4, 8);
                 for (int i = 0; i < n; i++) SpawnPick(PCoin, pl, pz - i * 3.2f);

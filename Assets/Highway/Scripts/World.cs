@@ -18,7 +18,7 @@ namespace Highway
         public const int BiomeChunks = 25;
         public const int Lanes = 6;
         public const int BiomeCount = 5;
-        const int Chunks = 9;
+        const int Chunks = 12; // ~400 m of road ahead
         const int Variants = 4;
 
         public enum Kind { Normal, TunnelIn, Tunnel, TunnelOut, BridgeIn, Bridge, BridgeOut }

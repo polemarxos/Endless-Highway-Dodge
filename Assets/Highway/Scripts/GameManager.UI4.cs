@@ -25,6 +25,7 @@ namespace Highway
         void CloudUpdate()
         {
             if (shots) return;
+            if (mq == null && Time.realtimeSinceStartup > 3f && screen == Screen2.Title) EnsureNet(); // online from the start: leaderboards, daily ghost, top-10 reward
             if (restoreState == 1)
             {
                 EnsureNet();
