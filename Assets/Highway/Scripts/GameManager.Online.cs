@@ -117,7 +117,17 @@ namespace Highway
                 string reward = lvl == 5 ? "  ·  signature paint unlocked" : lvl == Mastery.MaxLevel ? "  ·  chrome rims + 1000 coins" : "";
                 Toast(Cars.All[RunCar].name + " mastery level " + lvl + reward);
             }
-            if (tripRun) Trip.SubmitLeg(LegProgress);
+            if (tripRun)
+            {
+                // safety net: if the whole leg was driven but the crossing was somehow missed, move on now
+                if (Trip.Next.HasValue && LegProgress >= Trip.LegLength)
+                {
+                    string pay = Trip.Advance(out bool done);
+                    Toast("Reached " + Regions.Name(Trip.Current) + "!  " + pay);
+                    if (done) PrestigeRewards();
+                }
+                else Trip.SubmitLeg(LegProgress);
+            }
             if (!testDrive)
             {
                 var got = Festival.AddRun(m);
