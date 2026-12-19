@@ -132,6 +132,10 @@ namespace Highway
             combo = 6; comboT = 4f; missTxt = "CLOSE! x6  +3"; missT = 1.2f;   // the near-miss tag
             yield return Frames(2, true);
             yield return Capture(dir, "combo.jpg");
+            shotMirror = true;   // the rear-view mirror's new place
+            yield return Frames(20, true);
+            yield return Capture(dir, "mirror.jpg");
+            shotMirror = false;
             combo = 0; missT = 0f;
             Save.CamMode = 1;
             yield return Frames(60, true);

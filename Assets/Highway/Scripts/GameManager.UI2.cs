@@ -451,8 +451,9 @@ namespace Highway
             // rear-view mirror (flipped left-right like a real mirror)
             if (mirrorK > 0f && mirrorRT != null)
             {
-                float mw = 420f, mh = 140f;
-                var mr = new Rect(VW * 0.5f - mw * 0.5f, top + 380 - (1f - mirrorK) * 40f, mw, mh);
+                // top right, under the pause/camera buttons: it used to sit over the middle of the road ahead
+                float mw = 300f, mh = 100f;
+                var mr = new Rect(VW - mw - 24 + (1f - mirrorK) * (mw + 40f), top + 262, mw, mh);
                 bool f = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f;
                 RR(new Rect(mr.x - 8, mr.y - 8, mr.width + 16, mr.height + 16), f ? new Color(0.9f, 0.1f, 0.1f, 0.9f * mirrorK) : new Color(0.15f, 0.35f, 1f, 0.9f * mirrorK), 26);
                 GUI.DrawTextureWithTexCoords(mr, mirrorRT, new Rect(1f, 0f, -1f, 1f), false);
