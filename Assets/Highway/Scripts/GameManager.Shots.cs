@@ -176,6 +176,11 @@ namespace Highway
             RefreshPlayerCar(Cars.LegendCar);
             yield return Frames(40);
             yield return Capture(dir, "legend.jpg");
+            Prefs.SetInt("mast_3", 23500);   // the Viper partway to LV 6
+            levelCard = 3;
+            yield return Frames(10);
+            yield return Capture(dir, "levels.jpg");
+            levelCard = -1;
             previewCar = -1; RefreshPlayerCar(Save.Car); screen = Screen2.Title;
 
             // every seasonal event, each in a fitting place

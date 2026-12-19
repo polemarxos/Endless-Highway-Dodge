@@ -67,7 +67,9 @@ namespace Highway
             var def = Cars.All[Save.Car];
             Icon(new Rect(card.x + 26, card.y + 18, 38, 38), "car", Save.PaintColor(Save.Car));
             Txt(new Rect(card.x + 74, card.y + 10, 240, 50), def.name.ToUpper(), 30, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Pill(new Rect(card.x + 250, card.y + 16, 110, 38), new Color(1, 1, 1, 0.08f), null, Color.white, "LV " + Mastery.Level(Save.Car), 20, Gold);
+            var lvr = new Rect(card.x + 250, card.y + 16, 110, 38);
+            Pill(lvr, new Color(1, 1, 1, 0.08f), "eye", Gold, "LV " + Mastery.Level(Save.Car), 20, Gold);
+            if (GUI.Button(lvr, GUIContent.none, GUIStyle.none)) { levelCard = Save.Car; Sfx.I.Play("click"); }
             Txt(new Rect(card.x + 370, card.y + 10, card.width - 394, 50), def.perkText, 18, Muted, TextAnchor.MiddleRight, F.Semi, 0f);
             if (Btn(new Rect(card.x + 18, card.y + 66, card.width - 36, 100), "DRIVE", Primary, "play", 48)) StartRun();
 
@@ -183,9 +185,11 @@ namespace Highway
                 bool sel = previewCar == i;
                 RR(r, sel ? new Color(1f, 0.42f, 0.17f, 0.16f) : new Color(1, 1, 1, 0.04f), 18);
                 if (sel) RRLine(r, new Color(1f, 0.42f, 0.17f, 0.7f), 18, 2f);
+                var lvHit = new Rect(r.x + 290, r.y, r.width - 500, 50);   // the LV label and bar: opens the car level card
                 if (GUI.Button(new Rect(r.x, r.y, r.width - 210, r.height), GUIContent.none, GUIStyle.none) && !dragged)
                 {
-                    previewCar = i; PreviewCar(i); Sfx.I.Play("click");
+                    if (lvHit.Contains(Event.current.mousePosition)) { levelCard = i; Sfx.I.Play("click"); }
+                    else { previewCar = i; PreviewCar(i); Sfx.I.Play("click"); }
                 }
                 var ic = new Rect(r.x + 12, r.y + 14, 64, 64);
                 RR(ic, new Color(0, 0, 0, 0.3f), 16);
@@ -193,7 +197,8 @@ namespace Highway
                 Txt(new Rect(r.x + 92, r.y + 8, 220, 40), def.name.ToUpper(), 32, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
                 int lv = Mastery.Level(i);
                 Txt(new Rect(r.x + 300, r.y + 8, 80, 40), "LV " + lv, 22, Gold, TextAnchor.MiddleLeft, F.Bold, 0f);
-                Bar(new Rect(r.x + 372, r.y + 22, r.width - 600, 12), Mastery.Progress(i), Gold, new Color(1, 1, 1, 0.1f));
+                Bar(new Rect(r.x + 372, r.y + 22, r.width - 632, 12), Mastery.Progress(i), Gold, new Color(1, 1, 1, 0.1f));
+                Icon(new Rect(r.x + 372 + r.width - 624, r.y + 14, 26, 26), "eye", Gold);
                 Txt(new Rect(r.x + 92, r.y + 44, r.width - 310, 50), def.perkText, 21, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
                 // stat bars
                 var st = def.Stats;
