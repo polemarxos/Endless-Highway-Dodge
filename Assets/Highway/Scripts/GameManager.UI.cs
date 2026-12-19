@@ -434,7 +434,7 @@ namespace Highway
 
             // the next place on the road trip, under the fuel gauge
             float tagY = top + 176;
-            if (runRoute != null && !testDrive)
+            if (runRoute != null && tripRun)
             {
                 float at = runStartM + dist;
                 var nx = runRoute.ToNext(at);
