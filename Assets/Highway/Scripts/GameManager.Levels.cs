@@ -24,7 +24,7 @@ namespace Highway
             var def = Cars.All[car];
             int lv = Mastery.Level(car), m = Mastery.Metres(car);
             float rowH = 58f;
-            var r = new Rect(28, VH * 0.5f - 470, VW - 56, 940);
+            var r = new Rect(28, VH * 0.5f - 410, VW - 56, 814);
             Panel(r, 30);
             Icon(new Rect(r.x + 26, r.y + 24, 44, 44), "car", Save.PaintColor(car));
             Txt(new Rect(r.x + 82, r.y + 16, r.width - 200, 60), def.name.ToUpper() + "  ·  LV " + lv, 36, Color.white, TextAnchor.MiddleLeft, F.Title, 0f);
