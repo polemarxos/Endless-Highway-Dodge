@@ -190,6 +190,8 @@ namespace Highway
             if (Event.current.type == EventType.MouseDown) { dragged = false; dragDist = 0f; }
 
             DrawRain();
+            bool modal = levelCard >= 0;
+            if (modal) GUI.enabled = false;   // the car level card is on top: nothing behind it reacts
             switch (screen)
             {
                 case Screen2.Title: TitleUI(); break;
@@ -209,6 +211,8 @@ namespace Highway
                 case Screen2.Shelf: ShelfUI(); break;
                 case Screen2.Event: EventUI(); break;
             }
+            GUI.enabled = true;
+            if (modal) LevelCardUI();
             DrawToasts();
         }
 

@@ -502,6 +502,7 @@ namespace Highway
 
         void OnBack()
         {
+            if (levelCard >= 0) { levelCard = -1; return; }
             switch (screen)
             {
                 case Screen2.Run: if (!crashed) screen = Screen2.Pause; break;

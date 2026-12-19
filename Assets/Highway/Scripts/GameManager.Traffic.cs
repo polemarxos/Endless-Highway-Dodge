@@ -526,6 +526,7 @@ namespace Highway
         // ---------- rear-view mirror (shown while an emergency vehicle is coming) ----------
 
         Camera mirrorCam;
+        bool shotMirror;   // screenshots
         public RenderTexture mirrorRT;
         public float mirrorK;
 
@@ -533,7 +534,7 @@ namespace Highway
         {
             bool copsNear = false;
             if (chase) foreach (var cp in cops) if (cp.t.position.z < 6f && cp.t.position.z > -80f) copsNear = true;
-            bool want = screen == Screen2.Run && !crashed && (emergencyWarn > 0f || copsNear || (emergencyCar != null && emergencyCar.t.position.z < 6f));
+            bool want = screen == Screen2.Run && !crashed && (shotMirror || emergencyWarn > 0f || copsNear || (emergencyCar != null && emergencyCar.t.position.z < 6f));
             mirrorK = Mathf.MoveTowards(mirrorK, want ? 1f : 0f, dt * 4f);
             if (mirrorK <= 0f) { if (mirrorCam != null) mirrorCam.enabled = false; return; }
             if (mirrorCam == null)

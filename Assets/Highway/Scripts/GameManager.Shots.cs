@@ -132,6 +132,10 @@ namespace Highway
             combo = 6; comboT = 4f; missTxt = "CLOSE! x6  +3"; missT = 1.2f;   // the near-miss tag
             yield return Frames(2, true);
             yield return Capture(dir, "combo.jpg");
+            shotMirror = true;   // the rear-view mirror's new place
+            yield return Frames(20, true);
+            yield return Capture(dir, "mirror.jpg");
+            shotMirror = false;
             combo = 0; missT = 0f;
             Save.CamMode = 1;
             yield return Frames(60, true);
@@ -176,6 +180,11 @@ namespace Highway
             RefreshPlayerCar(Cars.LegendCar);
             yield return Frames(40);
             yield return Capture(dir, "legend.jpg");
+            Prefs.SetInt("mast_3", 23500);   // the Viper partway to LV 6
+            levelCard = 3;
+            yield return Frames(10);
+            yield return Capture(dir, "levels.jpg");
+            levelCard = -1;
             previewCar = -1; RefreshPlayerCar(Save.Car); screen = Screen2.Title;
 
             // every seasonal event, each in a fitting place
