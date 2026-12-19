@@ -159,10 +159,12 @@ namespace Highway
                     Icon(new Rect(r.center.x - 16, r.center.y - 16, 32, 32), Cosmetics.KindIcon(it.kind), new Color(0, 0, 0, 0.6f * a));
                     break;
                 case Cosmetics.Kind.Plate:
-                    var p = new Rect(r.x - 10, r.center.y - 18, r.width + 20, 36);
-                    RR(p, C, 6);
-                    RR(new Rect(p.x + 4, p.y + 4, p.width - 8, p.height - 8), A, 4);
-                    Txt(p, "HWY 777", 18, B, TextAnchor.MiddleCenter, F.Bold, 0f);
+                    // a little plate that fits inside the swatch, whatever its size
+                    float ph = Mathf.Max(16f, r.width * 0.5f);
+                    var p = new Rect(r.x, r.center.y - ph * 0.5f, r.width, ph);
+                    RR(p, C, 4);
+                    RR(new Rect(p.x + 3, p.y + 3, p.width - 6, p.height - 6), A, 3);
+                    Txt(p, r.width >= 60f ? "HWY 777" : "777", Mathf.RoundToInt(Mathf.Clamp(ph * 0.5f, 10f, 18f)), B, TextAnchor.MiddleCenter, F.Bold, 0f);
                     break;
                 case Cosmetics.Kind.Livery:
                     RR(r, new Color(0.55f, 0.58f, 0.62f, a), 14);
