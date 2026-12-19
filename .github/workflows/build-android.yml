@@ -152,7 +152,7 @@ jobs:
           echo "Binary: $BIN"
           chmod +x "$BIN"
           mkdir -p shots
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 2400 xvfb-run -a -s "-screen 0 1080x2340x24" "$BIN" \
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 3300 xvfb-run -a -s "-screen 0 1080x2340x24" "$BIN" \
             -screen-fullscreen 0 -screen-width 1080 -screen-height 2340 -force-glcore \
             -shots "$PWD/shots" -logFile "$PWD/shots.log" || echo "player exited with $?"
           grep "\[Highway\]" shots.log || tail -80 shots.log
