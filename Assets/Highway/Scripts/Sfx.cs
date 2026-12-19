@@ -123,6 +123,7 @@ namespace Highway
         /// <summary>Thunder from a strike at dist 0 (right here) .. 1 (far away). Has its own voices so it is never cut off.</summary>
         public void Thunder(float dist)
         {
+            if (!Save.Sound) return;
             string key = dist < 0.3f ? "thunder_near" + UnityEngine.Random.Range(0, 2) : dist < 0.75f ? "thunder_mid" + UnityEngine.Random.Range(0, 2) : "thunder_far0";
             if (!clips.TryGetValue(key, out var c)) c = clips["thunder"];
             var s = (thunderFlip = !thunderFlip) ? thunderA : thunderB;
@@ -135,6 +136,7 @@ namespace Highway
         /// <summary>Your horn (its own voice, so a long seasonal horn is never cut off).</summary>
         public void Horn(string clip, float vol = 0.9f)
         {
+            if (!Save.Sound) return;
             if (!clips.TryGetValue(clip, out var c)) c = clips["horn"];
             hornSrc.clip = c; hornSrc.volume = vol; hornSrc.pitch = 1f; hornSrc.Play();
         }
@@ -142,11 +144,18 @@ namespace Highway
         /// <summary>Storm strength 0..1: a heavier downpour and gusting wind on top of the normal rain.</summary>
         public void Storm(float k, float dt) { stormK = Mathf.MoveTowards(stormK, k, dt * 0.4f); stormRain.volume = stormK * 0.42f; stormWind.volume = stormK * 0.3f; }
 
-        public void ApplySettings() => AudioListener.volume = Save.Sound ? 1f : 0f;
+        /// <summary>Sound off means silence: the listener, every voice and the live engine synth (whose filter output can bypass the listener volume on some phones).</summary>
+        public void ApplySettings()
+        {
+            bool on = Save.Sound;
+            AudioListener.volume = on ? 1f : 0f;
+            foreach (var s in GetComponentsInChildren<AudioSource>(true)) s.mute = !on;
+            EngineSynth.Muted = !on;
+        }
 
         public void Play(string name, float vol = 1f, float pitch = 1f)
         {
-            if (!clips.TryGetValue(name, out var c)) return;
+            if (!Save.Sound || !clips.TryGetValue(name, out var c)) return;
             var s = pool[next];
             next = (next + 1) % pool.Length;
             s.Stop();
@@ -162,7 +171,7 @@ namespace Highway
         /// <summary>Engine, road, wind and rain. speed in m/s.</summary>
         public void Drive(bool running, float speed, bool nitro, float rainK, float dt)
         {
-            engine.SetState(running && Save.Music, speed, nitro, running ? 1f : 0.35f);
+            engine.SetState(running && Save.Music && Save.Sound, speed, nitro, running ? 1f : 0.35f);
             float sp = Mathf.Clamp01(speed / 60f);
             road.volume = Mathf.MoveTowards(road.volume, running ? 0.05f + sp * 0.22f : 0f, dt);
             road.pitch = 0.7f + sp * 0.6f;
@@ -424,6 +433,7 @@ namespace Highway
     public class EngineSynth : MonoBehaviour
     {
         public int gear = 1;
+        public static volatile bool Muted;
         volatile float targetRpm = 900f, targetLoad = 0.3f, targetVol;
         float rpm = 900f, load, vol, phase;
         float b1x1, b1x2, b1y1, b1y2, b2x1, b2x2, b2y1, b2y2, lpN;
@@ -508,6 +518,7 @@ namespace Highway
                 }
                 s = s / (1f + Mathf.Abs(s) * 0.6f); // gentle saturation
                 s *= vol;
+                if (Muted) s = 0f;
                 for (int c = 0; c < channels; c++) data[i + c] += s;
             }
         }
