@@ -33,7 +33,9 @@ namespace Highway
         /// <summary>Called when the car crosses into a new place.</summary>
         void OnPlaceReached(Region rg)
         {
-            int idx = runRoute.IndexAt(runStartM + dist);
+            // use the same metre the road itself uses for this piece: the car is in a piece from 20 m before its
+            // start metre, so judging by runStartM + dist missed the crossing and left you stuck in the same place
+            int idx = Mathf.Max(runRoute.IndexAt(runStartM + world.IndexAt(0f) * World.ChunkLen), runRoute.IndexAt(runStartM + dist));
             bool forward = idx > lastRouteIndex;
             lastRouteIndex = idx;
             if (!tripRun || !forward || crashed)
@@ -78,7 +80,7 @@ namespace Highway
             {
                 if (runRoute == null) return 0f;
                 float at = runStartM + dist;
-                return at - runRoute.Start[runRoute.IndexAt(at)];
+                return at - runRoute.Start[Mathf.Clamp(lastRouteIndex, 0, runRoute.Start.Length - 1)];   // the leg you are on
             }
         }
 
