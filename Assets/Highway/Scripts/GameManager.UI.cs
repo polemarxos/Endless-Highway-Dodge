@@ -186,6 +186,8 @@ namespace Highway
             GUI.matrix = Matrix4x4.Scale(new Vector3(ui, ui, 1f));
             if (screen != lastScreen) { lastScreen = screen; screenT = 0f; }
             if (Event.current.type == EventType.Repaint) screenT += Time.unscaledDeltaTime;
+            // a new touch always starts clean: a scroll that ended on a button could leave 'dragged' set and block every tap outside it
+            if (Event.current.type == EventType.MouseDown) { dragged = false; dragDist = 0f; }
 
             DrawRain();
             switch (screen)
@@ -238,6 +240,7 @@ namespace Highway
 
         void BackFromGarage()
         {
+            ClearTry(false);
             screen = Screen2.Title;
             previewCar = Save.Car;
             RefreshPlayerCar();
@@ -418,7 +421,7 @@ namespace Highway
             Bar(new Rect(fb.x + 64, fb.y + 17, fb.width - 150, 24), fk, fc, new Color(1, 1, 1, 0.1f));
             Txt(new Rect(fb.xMax - 84, fb.y, 70, fb.height), Mathf.CeilToInt(fk * 100f) + "%", 28, low ? fc : Color.white, TextAnchor.MiddleRight, F.Bold, 0f);
             if (low && !outOfFuel)
-                Pill(new Rect(VW * 0.5f - 120, top + 184, 240, 52), new Color(0.94f, 0.27f, 0.27f, 0.9f), "fuel", Color.white, "LOW FUEL", 28, Color.white);
+                Pill(new Rect(VW - 260, top + 190, 240, 52), new Color(0.94f, 0.27f, 0.27f, 0.9f), "fuel", Color.white, "LOW FUEL", 28, Color.white);
 
             Speedo(new Rect(Save.LeftHanded ? 16 : VW - 236, VH - BotInset - 252, 220, 220));
             HudExtras(top);
@@ -429,12 +432,32 @@ namespace Highway
             if (magnetT > 0f) { PowerChip(py, "magnet", "MAGNET", magnetT / Upgrades.MagnetTime, Pal.H("F87171")); py -= 76; }
             if (shieldT > 0f) { PowerChip(py, "shield", "SHIELD", shieldT / Upgrades.ShieldTime, Pal.H("60A5FA")); py -= 76; }
 
+            // the next place on the road trip, under the fuel gauge
+            float tagY = top + 176;
+            if (runRoute != null && !testDrive)
+            {
+                float at = runStartM + dist;
+                var nx = runRoute.ToNext(at);
+                if (nx > 0f)
+                {
+                    int ni = runRoute.IndexAt(at) + 1;
+                    string nm = ni < runRoute.Places.Length ? Regions.Name(runRoute.Places[ni]).ToUpper() : "";
+                    if (nm.Length > 0)
+                    {
+                        string t2 = nm + "  ·  " + (nx >= 1000f ? (nx / 1000f).ToString("0.0") + " KM" : Mathf.CeilToInt(nx / 10f) * 10 + " M");
+                        float w2 = St(22, TextAnchor.MiddleLeft, F.Bold).CalcSize(new GUIContent(t2)).x + 76f;
+                        Pill(new Rect(24, tagY, w2, 46), new Color(0, 0, 0, 0.45f), "flag", tripRun ? Gold : Color.white, t2, 22, Color.white);
+                        tagY += 54;
+                    }
+                }
+            }
+
             if (combo >= 2 || missT > 0f)
             {
                 // a small tag under the fuel gauge, out of the way of the road (near misses used to float over the road)
                 string t = missT > 0f ? missTxt + (combo >= 2 && !missTxt.Contains("x" + combo) ? "  ·  x" + combo : "") : "COMBO x" + combo;
                 float w = St(22, TextAnchor.MiddleLeft, F.Bold).CalcSize(new GUIContent(t)).x + 76f;
-                Pill(new Rect(24, top + 176, w, 46), new Color(0, 0, 0, 0.45f), "bolt", Pal.H("FDE047"), t, 22, Pal.H("FDE047"));
+                Pill(new Rect(24, tagY, w, 46), new Color(0, 0, 0, 0.45f), "bolt", Pal.H("FDE047"), t, 22, Pal.H("FDE047"));
             }
 
             // floating popups
@@ -592,7 +615,7 @@ namespace Highway
             if (cl > 0) Pill(new Rect(VW * 0.5f - 230, r.yMax + 50, 460, 56), new Color(0.55f, 0.36f, 0.96f, 0.3f), "flag", Pal.H("C4B5FD"), cl + (cl == 1 ? " MISSION" : " MISSIONS") + " READY TO CLAIM", 26, Color.white);
 
             float by = VH - BotInset - 250;
-            if (Btn(new Rect(30, by, VW - 60, 120), raceGhost != null ? "RACE AGAIN" : "DRIVE AGAIN", Primary, "play", 50)) { overT = 0f; StartRun(false, raceGhost); }
+            if (Btn(new Rect(30, by, VW - 60, 120), daily ? "DAILY AGAIN" : raceGhost != null ? "RACE AGAIN" : "DRIVE AGAIN", Primary, "play", 50)) { overT = 0f; if (daily) StartDaily(); else StartRun(false, raceGhost); }
             float bw = (VW - 60 - 16) * 0.5f;
             if (Btn(new Rect(30, by + 140, bw, 92), "GARAGE", Blue, "car", 32)) { overT = 0f; ClearRun(); screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; }
             if (Btn(new Rect(30 + bw + 16, by + 140, bw, 92), cl > 0 ? "MISSIONS" : "MENU", cl > 0 ? Purple : Slate, cl > 0 ? "flag" : "back", 32))

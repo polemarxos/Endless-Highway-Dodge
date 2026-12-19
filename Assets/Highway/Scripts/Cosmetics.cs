@@ -226,8 +226,8 @@ namespace Highway
         public static int HornValue(Fest f, int k) => 1 + ((int)f - 1) * 2 + k;
 
         public static int HornStyle { get => Prefs.GetInt("horn_style", 0); set { Prefs.SetInt("horn_style", value); Prefs.Save(); } }
-        public static int PlateStyle { get => Prefs.GetInt("plate_style", 0); set { Prefs.SetInt("plate_style", value); Prefs.Save(); } }
-        public static int Theme { get => Prefs.GetInt("title_theme", 0); set { Prefs.SetInt("title_theme", value); Prefs.Save(); } }
+        public static int PlateStyle { get => TryOn.IsGlobal("plate_style") ? TryOn.Value : Prefs.GetInt("plate_style", 0); set { Prefs.SetInt("plate_style", value); Prefs.Save(); } }
+        public static int Theme { get => TryOn.IsGlobal("theme") ? TryOn.Value : Prefs.GetInt("title_theme", 0); set { Prefs.SetInt("title_theme", value); Prefs.Save(); } }
         public static string HornClip => HornStyle > 0 ? "horn_e" + HornStyle : "horn";
 
         public static bool Equipped(int car, Item it)
@@ -333,7 +333,6 @@ namespace Highway
                         Kit.Tube(mb, TRS(new Vector3(sd * 0.36f, 0.26f, 0), new Vector3(0, 0, -sd * 60), Vector3.one), 6, 0.03f, 0.02f, 0.25f, brown);
                         Kit.Tube(mb, TRS(new Vector3(sd * 0.44f, 0.42f, 0), new Vector3(0, 0, -sd * 55), Vector3.one), 6, 0.025f, 0.02f, 0.2f, brown);
                     }
-                    Kit.Ball(mb, Matrix4x4.TRS(new Vector3(0, 0.02f, 0.7f), Quaternion.identity, Vector3.one * 0.12f), 8, new Color(1f, 0.1f, 0.1f, 0.3f)); // a red nose up front
                     break;
                 case 2: // Christmas tree with baubles and a star
                     Kit.Tube(mb, I, 6, 0.06f, 0.06f, 0.12f, brown);

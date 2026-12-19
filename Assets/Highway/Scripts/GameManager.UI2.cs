@@ -156,6 +156,7 @@ namespace Highway
             if (tab != garageTab)
             {
                 garageTab = tab;
+                ClearTry();
                 if (tab != 1 && previewCar != Save.Car) { previewCar = Save.Car; RefreshPlayerCar(Save.Car); }
             }
             var panel = new Rect(24, y0 + 72, VW - 48, VH - y0 - 92 - BotInset);
@@ -224,122 +225,6 @@ namespace Highway
         // ---------- looks ----------
 
         string plateEdit;
-
-        void LooksTab(Rect p)
-        {
-            int car = Save.Car;
-            var area = new Rect(p.x + 8, p.y + 8, p.width - 16, p.height - 16);
-            float H = 2020f + SeasonalHeight();
-            float oy = BeginScroll("looks", area, H);
-            float w = area.width - 24, x = 12, y = oy + 10;
-
-            // paint
-            Section(ref y, x, w, "paint", "PAINT");
-            int cols = 7;
-            float cs = (w - (cols - 1) * 10) / cols;
-            int total = Cars.FirstEventPaint + 2;   // seasonal paints are under SEASONAL ITEMS
-            for (int i = 0; i < total; i++)
-            {
-                int paint = i == 0 ? -1 : i == 1 ? -2 : i - 2; // factory, signature, then paints
-                var r = new Rect(x + (i % cols) * (cs + 10), y + (i / cols) * (cs + 10), cs, cs);
-                Color col = paint == -1 ? Cars.All[car].defaultPaint : paint == -2 ? Cars.Signature[car] : Cars.Paints[paint];
-                bool sel = Save.Paint(car) == paint;
-                bool owned = paint == -1 || (paint == -2 ? Mastery.SignatureUnlocked(car) : Save.PaintOwned(paint));
-                RR(r, col, cs * 0.5f);
-                GUI.DrawTexture(r, tGrad, ScaleMode.StretchToFill, true, 0, Color.white, 0, cs * 0.5f);
-                RRLine(r, sel ? Color.white : new Color(1, 1, 1, 0.15f), cs * 0.5f, sel ? 5f : 2f);
-                Color tc = col.grayscale > 0.6f ? new Color(0, 0, 0, 0.85f) : Color.white;
-                if (sel) Icon(new Rect(r.center.x - 16, r.center.y - 16, 32, 32), "check", tc);
-                else if (!owned) Icon(new Rect(r.center.x - 13, r.center.y - 13, 26, 26), "lock", tc);
-                if (paint == -2 && !sel) Icon(new Rect(r.x + 4, r.y + 4, 22, 22), "star", Gold);
-                if (paint >= 0 && Cars.IsMapPaint(paint) && !owned) Icon(new Rect(r.x + 4, r.y + 4, 22, 22), "road", Gold);
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !dragged)
-                {
-                    if (owned) { Save.SetPaint(car, paint); RefreshPlayerCar(car); Sfx.I.Play("click"); }
-                    else if (paint == -2) Toast("Signature paint: reach mastery level 5 with this car");
-                    else if (Cars.IsMapPaint(paint)) Toast(Cars.SpecialPaintHint(paint));
-                    else if (Buy(Cars.PaintPrice)) { Save.OwnPaint(paint); Save.SetPaint(car, paint); RefreshPlayerCar(car); }
-                }
-            }
-            int rows = (total + cols - 1) / cols;
-            y += rows * (cs + 10) + 6;
-            Txt(new Rect(x, y, w, 52), "Paints cost " + Cars.PaintPrice + ". Star: signature paint (mastery 5). Road: road trip rewards.", 19, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
-            y += 60;
-
-            // rims
-            Section(ref y, x, w, "gear", "RIMS");
-            y = Options(car, "rim", Looks.RimNames, Looks.RimPrice, x, y, w);
-            Swatches(car, "rimc", CarArt.Custom.Base, x, y, w, Looks.RimColorNames);
-            y += 70;
-
-            // spoiler
-            Section(ref y, x, w, "car", "SPOILER");
-            y = Options(car, "spoiler", Looks.SpoilerNames, Looks.SpoilerPrice, x, y, w) + 6;
-
-            // livery
-            Section(ref y, x, w, "flag", "LIVERY");
-            y = Options(car, "livery", Looks.LiveryNames, Looks.LiveryPrice, x, y, w);
-            Txt(new Rect(x, y, 200, 56), "DECAL COLOUR", 20, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Swatches(car, "second", Looks.Second, x + 180, y, w - 180, null);
-            y += 70;
-            if (Looks.Get(car, "livery") == 5)
-            {
-                int num = Looks.Get(car, "num");
-                Txt(new Rect(x, y, 200, 64), "RACE NUMBER", 20, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
-                if (Btn(new Rect(x + 200, y, 70, 64), "-", Slate, null, 34, true, 16)) { Looks.Set(car, "num", (num + 98) % 100); RefreshPlayerCar(car); }
-                Txt(new Rect(x + 280, y, 100, 64), num.ToString(), 40, Color.white, TextAnchor.MiddleCenter, F.Title, 0f);
-                if (Btn(new Rect(x + 390, y, 70, 64), "+", Slate, null, 34, true, 16)) { Looks.Set(car, "num", (num + 1) % 100); RefreshPlayerCar(car); }
-                y += 80;
-            }
-
-            // underglow
-            Section(ref y, x, w, "star", "NEON UNDERGLOW");
-            if (!Looks.GlowOwned)
-            {
-                if (Btn(new Rect(x, y, w, 72), "UNLOCK  " + Looks.GlowPrice, Green, "coin", 28, Save.Coins >= Looks.GlowPrice, 20) && !dragged && Buy(Looks.GlowPrice)) Looks.OwnGlow();
-                y += 90;
-            }
-            else
-            {
-                int g = Looks.Get(car, "glow");
-                float gw = (w - 5 * 10) / 6f;
-                for (int i = 0; i < 6; i++)
-                {
-                    var r = new Rect(x + i * (gw + 10), y, gw, 60);
-                    Color c = i == 0 ? new Color(1, 1, 1, 0.08f) : Looks.GlowColors[i];
-                    RR(r, c, 16);
-                    RRLine(r, g == i ? Color.white : new Color(1, 1, 1, 0.15f), 16, g == i ? 4f : 2f);
-                    Txt(r, Looks.GlowNames[i].ToUpper(), 18, i == 0 ? Muted : Color.black, TextAnchor.MiddleCenter, F.Bold, 0f);
-                    if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !dragged) { Looks.Set(car, "glow", i); RefreshPlayerCar(car); Sfx.I.Play("click"); }
-                }
-                y += 80;
-            }
-
-            // plate
-            Section(ref y, x, w, "road", "NUMBER PLATE");
-            if (plateEdit == null) plateEdit = Looks.Plate;
-            var pr = new Rect(x, y, w - 200, 72);
-            RR(pr, Pal.H("F2F2F2"), 12);
-            RRLine(pr, Pal.H("1E3A8A"), 12, 4f);
-            var ts = new GUIStyle(St(40, TextAnchor.MiddleCenter, F.Bold));
-            ts.normal.textColor = Pal.H("111111"); ts.focused.textColor = Pal.H("111111");
-            plateEdit = GUI.TextField(pr, plateEdit, 8, ts).ToUpper();
-            if (Btn(new Rect(x + w - 184, y, 184, 72), "SAVE", Blue, "check", 26, plateEdit != Looks.Plate, 20))
-            {
-                Looks.Plate = plateEdit.Trim().Length == 0 ? "HWY 777" : plateEdit.Trim();
-                plateEdit = Looks.Plate;
-                RefreshPlayerCar(car);
-            }
-            y += 100;
-
-            SeasonalLooks(ref y, x, w, car);
-
-            // prestige looks (earned by finishing the road trip)
-            Section(ref y, x, w, "crown", "PRESTIGE LOOKS");
-            PrestigeToggle(ref y, x, w, "GOLD NUMBER PLATE", "prest_plate", "use_gold_plate", "Finish the road trip", car);
-            PrestigeToggle(ref y, x, w, "LIGHT TRAILS", "prest_trail", "use_trail", "Finish the road trip 3 times", car);
-            EndScroll(area, "looks", H);
-        }
 
         void Section(ref float y, float x, float w, string icon, string title)
         {

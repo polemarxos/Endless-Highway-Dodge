@@ -18,7 +18,7 @@ namespace Highway
             return n;
         }
 
-        void OpenEvents(Screen2 back) { eventBack = back; eventTab = -1; screen = Screen2.Event; }
+        void OpenEvents(Screen2 back) { ClearTry(); eventBack = back; eventTab = -1; screen = Screen2.Event; }
 
         /// <summary>The seasonal event banner on the title screen (tap: the event track).</summary>
         void FestivalPill(Rect r)
@@ -177,43 +177,5 @@ namespace Highway
             if (!got) Icon(new Rect(r.center.x - 13, r.center.y - 13, 26, 26), "lock", new Color(1, 1, 1, 0.8f));
         }
 
-        // ---------- SEASONAL ITEMS in LOOKS ----------
-
-        float SeasonalHeight()
-        {
-            int n = 0;
-            foreach (var it in Cosmetics.All) if (Cosmetics.Owned(it.fest, it.slot)) n++;
-            return 48 + 90 + (n == 0 ? 70 : Mathf.CeilToInt(n / 2f) * 74);
-        }
-
-        void SeasonalLooks(ref float y, float x, float w, int car)
-        {
-            Section(ref y, x, w, "gift", "SEASONAL ITEMS");
-            if (Btn(new Rect(x, y, w, 72), "EVENT TRACKS", Slate, "gift", 24, true, 18) && !dragged) OpenEvents(Screen2.Garage);
-            y += 90;
-            int n = 0;
-            float cw = (w - 12) / 2f;
-            foreach (var it in Cosmetics.All)
-            {
-                if (!Cosmetics.Owned(it.fest, it.slot)) continue;
-                var r = new Rect(x + (n % 2) * (cw + 12), y + (n / 2) * 74, cw, 62);
-                bool eq = Cosmetics.Equipped(car, it);
-                RR(r, eq ? new Color(1, 1, 1, 0.14f) : new Color(1, 1, 1, 0.05f), 16);
-                RRLine(r, eq ? Color.white : new Color(1, 1, 1, 0.12f), 16, eq ? 3f : 1.5f);
-                ItemSwatch(new Rect(r.x + 10, r.y + 9, 44, 44), it, true);
-                Txt(new Rect(r.x + 64, r.y + 2, r.width - 110, 30), ShortName(it), 18, Color.white, TextAnchor.MiddleLeft, F.Bold, 0f);
-                Txt(new Rect(r.x + 64, r.y + 30, r.width - 110, 26), Cosmetics.KindLabel(it.kind) + " · " + Festival.Name(it.fest), 14, Muted, TextAnchor.MiddleLeft, F.Semi, 0f);
-                if (eq) Icon(new Rect(r.xMax - 40, r.y + 17, 28, 28), "check", Color.white);
-                if (GUI.Button(r, GUIContent.none, GUIStyle.none) && !dragged)
-                {
-                    Cosmetics.Toggle(car, it);
-                    RefreshPlayerCar(car);
-                    if (it.kind == Cosmetics.Kind.Horn && Cosmetics.Equipped(car, it)) Sfx.I.Horn(Cosmetics.HornClip); else Sfx.I.Play("click");
-                }
-                n++;
-            }
-            if (n == 0) { Txt(new Rect(x, y, w, 60), "Drive during seasonal events to earn paints, liveries, rims, underglow, trails, roof toppers, plates, horns and title themes.", 19, Muted, TextAnchor.UpperLeft, F.Semi, 0f); n = 2; }
-            y += Mathf.CeilToInt(n / 2f) * 74 + 10;
-        }
     }
 }

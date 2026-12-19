@@ -91,7 +91,8 @@ namespace Highway
         void PrestigeLooks(int car, int body, CarArt.Spec spec)
         {
             // number plate: a seasonal plate, else the prestige gold plate, else the car's own
-            bool gold = Prefs.GetInt("prest_plate", 0) == 1 && Prefs.GetInt("use_gold_plate", 1) == 1;
+            int ps = Cosmetics.PlateStyle;   // -1 = trying the gold plate on
+            bool gold = TryOn.IsGlobal("plate_style") ? ps == -1 : ps <= 0 && Prefs.GetInt("prest_plate", 0) == 1 && Prefs.GetInt("use_gold_plate", 1) == 1;
             bool seasonal = Cosmetics.Plate(out Color bg, out Color txt, out Color frame);
             if (platePanel == null)
             {
@@ -172,14 +173,13 @@ namespace Highway
                 var mb = new MB();
                 Cosmetics.BuildTopper(mb, tp);
                 topper.GetComponent<MeshFilter>().sharedMesh = mb.Build("topper");
-                float u = (spec.wsTop + spec.roofEnd) * 0.5f;
                 // toppers face backwards toward the chase camera: hearts and faces are built facing -z
-                topper.transform.localPosition = new Vector3(0, spec.roof - 0.01f, spec.L * 0.5f - u * spec.L);
+                topper.transform.localPosition = CarArt.TopperAnchor(body);
                 topper.transform.localScale = Vector3.one * Mathf.Clamp(spec.W / 1.8f, 0.85f, 1.15f) * 0.75f;
             }
         }
 
-        bool TrailOn(int car) => Looks.Get(car, "trail") > 0 || (Prefs.GetInt("prest_trail", 0) == 1 && Prefs.GetInt("use_trail", 1) == 1);
+        bool TrailOn(int car) => TryOn.Is(car, "trail") ? TryOn.Value != 0 : Looks.Get(car, "trail") > 0 || (Prefs.GetInt("prest_trail", 0) == 1 && Prefs.GetInt("use_trail", 1) == 1);
         bool TrailVisibleHere => screen == Screen2.Run || screen == Screen2.Garage;
 
         /// <summary>The trail shows while driving and in the garage.</summary>

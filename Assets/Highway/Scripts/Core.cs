@@ -102,6 +102,17 @@ namespace Highway
     }
 
     /// <summary>Shop items for the look of a car. Unlocks are shared by every car; each car keeps its own choice.</summary>
+    /// <summary>Trying a look on before buying or earning it: shown on the car, never saved.</summary>
+    public static class TryOn
+    {
+        public static int Car = -1; public static string Kind; public static int Value;
+        public static bool Active => Car >= 0;
+        public static bool Is(int car, string kind) => Car == car && Kind == kind;
+        public static bool IsGlobal(string kind) => Car >= 0 && Kind == kind;
+        public static void Set(int car, string kind, int value) { Car = car; Kind = kind; Value = value; }
+        public static void Clear() { Car = -1; Kind = null; }
+    }
+
     public static class Looks
     {
         public static readonly string[] RimNames = { "Classic 5", "Mesh", "Turbine", "Deep Dish" };
@@ -122,7 +133,8 @@ namespace Highway
 
         public static bool Owned(string kind, int i) => i == 0 || I("own_" + kind + i) == 1;
         public static void Own(string kind, int i) => S("own_" + kind + i, 1);
-        public static int Get(int car, string kind) => I("look_" + car + "_" + kind, kind == "num" ? 7 : 0);
+        public static int Get(int car, string kind) => TryOn.Is(car, kind) ? TryOn.Value : I("look_" + car + "_" + kind, kind == "num" ? 7 : 0);
+        public static int Saved(int car, string kind) => I("look_" + car + "_" + kind, kind == "num" ? 7 : 0);
         public static void Set(int car, string kind, int v) => S("look_" + car + "_" + kind, v);
         public static bool GlowOwned => I("own_glow") == 1;
         public static void OwnGlow() => S("own_glow", 1);
@@ -133,6 +145,7 @@ namespace Highway
             var cu = new CarArt.Custom
             {
                 rim = Get(car, "rim"), rimColor = Get(car, "rimc"), spoiler = Get(car, "spoiler"),
+                topper = Get(car, "topper") > 0,
                 livery = Get(car, "livery"), number = Get(car, "num"), second = Second[Mathf.Clamp(Get(car, "second"), 0, Second.Length - 1)],
             };
             // seasonal liveries: a pattern with its own colours
@@ -221,7 +234,7 @@ namespace Highway
         public static bool PaintOwned(int p) => Prefs.GetInt("paint_" + p, 0) == 1;
         public static void OwnPaint(int p) { Prefs.SetInt("paint_" + p, 1); Prefs.Save(); }
         /// <summary>Paint for a car: -1 = its factory colour.</summary>
-        public static int Paint(int car) => Prefs.GetInt("paintsel_" + car, -1);
+        public static int Paint(int car) => TryOn.Is(car, "paint") ? TryOn.Value : Prefs.GetInt("paintsel_" + car, -1);
         public static void SetPaint(int car, int p) { Prefs.SetInt("paintsel_" + car, p); Prefs.Save(); }
         /// <summary>Paint for a car: -1 factory colour, -2 signature paint (mastery 5), else a paint index.</summary>
         public static Color PaintColor(int car)

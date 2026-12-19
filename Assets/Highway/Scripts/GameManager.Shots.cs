@@ -209,6 +209,23 @@ namespace Highway
             RefreshPlayerCar(c0);
             yield return Frames(40);
             yield return Capture(dir, "seasonal_car.jpg");
+            // 0.8.2: the five LOOKS sections and trying something on
+            for (int t = 0; t < 5; t++)
+            {
+                looksTab = t;
+                yield return Frames(6);
+                yield return Capture(dir, "looks" + t + ".jpg");
+            }
+            looksTab = 1;
+            Try(c0, "rim", 2, "Turbine rims", "", Looks.RimPrice[2], null);
+            yield return Frames(10);
+            yield return Capture(dir, "tryon.jpg");
+            ClearTry();
+            looksTab = 2;
+            Try(c0, "topper", Cosmetics.TopperValue(Fest.Halloween, 1), "Witch Hat", "Earn it on the Halloween event track: drive 20 km during the event.", 0, null);
+            yield return Frames(10);
+            yield return Capture(dir, "tryon2.jpg");
+            ClearTry();
             screen = Screen2.Title; previewCar = -1;
             StartRun();
             yield return Frames(150, true);

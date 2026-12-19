@@ -22,6 +22,7 @@ namespace Highway
             public int rim, rimColor, spoiler, livery, number = 7;
             public Color second = Color.white;
             public Color[] flame;   // seasonal flame colours
+            public bool topper;     // a roof topper is fitted: leave the roof clear (no taxi sign)
             public static readonly Color[] Base = { Pal.H("C9CED3"), Pal.H("1E1F22"), Pal.H("D4AF37"), Pal.H("B87333"), Pal.H("F4F8FB") }; // 4 = chrome (mastery 10)
             public static readonly Color[] RimColors = Join(Base, Cosmetics.ExtraRims()); // 5+ = seasonal
             static Color[] Join(Color[] a, Color[] b) { var r = new Color[a.Length + b.Length]; a.CopyTo(r, 0); b.CopyTo(r, a.Length); return r; }
@@ -356,7 +357,7 @@ namespace Highway
                 // taxi sign + chequer stripe
                 mb.Mat(0.6f);
                 float rz = s.L * 0.5f - (s.wsTop + s.roofEnd) * 0.5f * s.L;
-                Kit.Box(mb, Matrix4x4.TRS(new Vector3(0, s.roof + 0.1f, rz), Quaternion.identity, Vector3.one), new Vector3(0.72f, 0.2f, 0.32f), new Color(1f, 0.98f, 0.9f, 0.6f));
+                if (cu == null || !cu.topper) Kit.Box(mb, Matrix4x4.TRS(new Vector3(0, s.roof + 0.1f, rz), Quaternion.identity, Vector3.one), new Vector3(0.72f, 0.2f, 0.32f), new Color(1f, 0.98f, 0.9f, 0.6f));
                 for (int k = 0; k < 10; k++)
                     for (int sd = -1; sd <= 1; sd += 2)
                         Kit.Box(mb, Matrix4x4.TRS(new Vector3(sd * (w + 0.005f), s.belt - 0.12f, s.L * 0.3f - k * 0.26f), Quaternion.identity, Vector3.one), new Vector3(0.01f, 0.09f, 0.13f), k % 2 == 0 ? Trim : Color.white);
@@ -395,7 +396,18 @@ namespace Highway
             }
         }
 
-        static float RoofZ(Spec s) => s.L * 0.5f - (s.wsTop + s.roofEnd) * 0.5f * s.L;
+        /// <summary>Where a roof topper sits: the middle of the roof, on top of any light bar or rails.</summary>
+        public static Vector3 TopperAnchor(int body)
+        {
+            var s = SpecFor(body);
+            int b = ShapeOf(body);
+            float lift = b == Suv || b == SuvT ? 0.07f : 0f;
+            // police cars keep their light bar: the topper sits on the roof just behind it
+            float back = b == Interceptor || b == Police ? -0.42f : 0f;
+            return new Vector3(0, s.roof - 0.01f + lift, RoofZ(s) + back);
+        }
+
+        public static float RoofZ(Spec s) => s.L * 0.5f - (s.wsTop + s.roofEnd) * 0.5f * s.L;
 
         /// <summary>Body-specific details for the newer cars and traffic.</summary>
         static void Extras(MB mb, int body, Spec s, Color paint)
