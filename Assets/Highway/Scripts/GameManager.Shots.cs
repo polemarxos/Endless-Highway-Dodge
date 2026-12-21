@@ -30,7 +30,7 @@ namespace Highway
             world.ResetRoad(Random.Range(1, 100000), Trip.Mine);
             Visuals.I.SnapRegion(world.RegionAt(0f));
             string dir = ShotsDir();
-            if (dir == null) return;
+            if (dir == null) { StartCoroutine(UpdateCheck()); return; }
             shots = true;
             StartCoroutine(ShotsRun(dir));
         }
@@ -250,6 +250,11 @@ namespace Highway
             yield return Frames(40);
             yield return Capture(dir, "theme.jpg");
             Cosmetics.Theme = 0; Festival.Force = Fest.None;
+            // the auto-update bar on the title screen
+            GoTitle(); upd = Upd.Ready; updName = "0.9.0";
+            yield return Frames(20);
+            yield return Capture(dir, "update.jpg");
+            upd = Upd.None;
 
             Debug.Log("[Highway] Screenshots done");
             Application.Quit();

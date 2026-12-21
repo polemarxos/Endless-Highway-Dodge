@@ -63,6 +63,7 @@ namespace Highway
 
             float bh = 536;
             var card = new Rect(20, VH - BotInset - bh - 16, VW - 40, bh);
+            UpdateBanner(new Rect(20, card.y - 74, VW - 40, 60));
             Panel(card, 30);
             var def = Cars.All[Save.Car];
             Icon(new Rect(card.x + 26, card.y + 18, 38, 38), "car", Save.PaintColor(Save.Car));
