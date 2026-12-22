@@ -256,6 +256,7 @@ namespace Highway
             far.SetColor("_Tint", cur.hills * 1.6f);
             Shader.SetGlobalFloat("_HW_Light", Mathf.Lerp(0.15f, 1f, dl));
             far.SetColor("_Haze", hor);
+            far.SetFloat("_Thick", thick);   // distant hills vanish in thick fog and sandstorms
             far.SetFloat("_K", Mathf.Lerp(Mathf.Lerp(0.55f, 0.9f, rain), 1f, Mathf.Max(thick, fogK * 0.7f)));
             if (post != null) post.night = 1f - dl;
         }
