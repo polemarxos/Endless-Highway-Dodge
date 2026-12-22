@@ -45,7 +45,7 @@ namespace Highway
             exhaustM = 2.0f, mufflerHz = 2800, reflect = 0.6f, intakeHz = 820, mech = 0.08f, unevenness = 0.03f, gain = 0.95f, pops = 1f, rasp = 0.6f,
             ratios = new[] { 3.3f, 2.2f, 1.6f, 1.25f, 1.0f, 0.84f }, finalDrive = 3.9f,
         };
-        public static Kind Electric => new Kind { electric = true, cylinders = 1, fireAt = new[] { 0f }, idle = 0, redline = 14000, gain = 0.6f, ratios = new[] { 9f }, finalDrive = 1f };
+        public static Kind Electric => new Kind { electric = true, cylinders = 1, fireAt = new[] { 0f }, idle = 0, redline = 14000, gain = 0.22f, ratios = new[] { 9f }, finalDrive = 1f };
 
         public Kind k = Four;
         readonly int sr;
@@ -134,7 +134,8 @@ namespace Highway
                     eP1 += f1 * dt; eP2 += f1 * 2.5f * dt;
                     if (eP1 > 1f) eP1 -= 1f; if (eP2 > 1f) eP2 -= 1f;
                     eLp += (Rand() - eLp) * 0.04f;
-                    s = ((float)Math.Sin(eP1 * 6.2831853) * 0.22f + (float)Math.Sin(eP2 * 6.2831853) * 0.1f * (0.4f + load) + eLp * 0.25f) * 0.6f;
+                    // a quiet inverter hum and a faint whine that rises with speed, plus a little tyre/air noise
+                    s = ((float)Math.Sin(eP1 * 6.2831853) * 0.12f + (float)Math.Sin(eP2 * 6.2831853) * 0.05f * (0.3f + load) + eLp * 0.15f) * 0.6f;
                 }
                 else
                 {
