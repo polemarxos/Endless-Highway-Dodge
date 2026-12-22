@@ -476,6 +476,7 @@ namespace Highway
             world.ResetRoad(Random.Range(1, 100000), Trip.Mine); // the menu shows where you are
             Visuals.I.SnapRegion(world.RegionAt(0f));
             screen = Screen2.Title;
+            RunCar = Save.Car; daily = false;
             RefreshPlayerCar(Save.Car);
             ClearDamage();
         }
