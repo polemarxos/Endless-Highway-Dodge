@@ -265,6 +265,21 @@ namespace Highway
             screen = Screen2.Settings;   // settings with the engine volume row
             yield return Frames(10);
             yield return Capture(dir, "settings.jpg");
+            // cloud save: create an account, then the signed-in card
+            screen = Screen2.Cloud; acctTab = 1; acctName = "RoadKing"; acctPass = acctPass2 = "secret12";
+            yield return Frames(10);
+            yield return Capture(dir, "acct_create.jpg");
+            acctTab = 2; acctPass = "secret12"; acctLook = AcctLook.WrongPassword;
+            yield return Frames(10);
+            yield return Capture(dir, "acct_signin.jpg");
+            acctLook = AcctLook.Idle; acctFound = Prefs.Export(); acctLook = AcctLook.Found;
+            yield return Frames(10);
+            yield return Capture(dir, "acct_found.jpg");
+            acctLook = AcctLook.Idle; acctFound = null;
+            CloudAcct.SignIn("RoadKing", CloudAcct.Derive("RoadKing", "secret12"));
+            yield return Frames(10);
+            yield return Capture(dir, "acct_in.jpg");
+            CloudAcct.SignOut(); acctPass = acctPass2 = "";
             // the auto-update bar on the title screen
             GoTitle(); upd = Upd.Ready; updName = "0.9.0";
             yield return Frames(20);

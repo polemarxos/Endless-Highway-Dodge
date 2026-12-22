@@ -33,7 +33,9 @@ namespace Highway
                 if (mq != null && mq.Connected && !restoreSub) { mq.Subscribe(restoreTopic); restoreSub = true; restoreT = Mathf.Min(restoreT, 2f); }
                 if (restoreT > 10f) { restoreState = 3; if (restoreSub) mq?.Unsubscribe(restoreTopic); restoreSub = false; }
             }
+            AcctUpdate();
             if (screen == Screen2.Run || screen == Screen2.Pause) return;
+            if (!CloudAcct.SignedIn) return; // cloud save needs an account
             cloudT -= Time.unscaledDeltaTime;
             if (cloudT > 0f) return;
             cloudT = 8f;
@@ -42,12 +44,12 @@ namespace Highway
             CloudUploadNow();
         }
 
-        /// <summary>Posts the whole save, retained, under this phone's private code.</summary>
+        /// <summary>Posts the whole save, sealed with the account key, retained under the account's secret topic.</summary>
         void CloudUploadNow()
         {
-            if (mq == null || !mq.Connected || !Prefs.Dirty) return;
+            if (mq == null || !mq.Connected || !Prefs.Dirty || !CloudAcct.SignedIn) return;
             Prefs.Save();
-            mq.Publish(SaveTopic + CloudCode.Code, Prefs.Export(), true);
+            mq.Publish(CloudAcct.MyTopic, CloudAcct.Seal(CloudAcct.Key, Prefs.Export()), true);
             Prefs.Dirty = false;
             CloudCode.LastUpload = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
@@ -55,6 +57,7 @@ namespace Highway
         /// <summary>Network inbox: the save being looked up for a restore.</summary>
         bool CloudMessage(string topic, string text)
         {
+            if (AcctMessage(topic, text)) return true;
             if (!topic.StartsWith(SaveTopic)) return false;
             if (restoreState == 1 && topic == restoreTopic)
             {
@@ -102,57 +105,6 @@ namespace Highway
             if (s < 3600) return (s / 60) + " min ago";
             if (s < 86400) return (s / 3600) + " h ago";
             return (s / 86400) + " days ago";
-        }
-
-        void CloudUI()
-        {
-            Fill(new Rect(0, 0, VW, VH), new Color(0.02f, 0.03f, 0.05f, 0.6f));
-            Header("CLOUD SAVE", () => { restoreState = 0; screen = Screen2.Settings; });
-            float y = TopInset + 140;
-
-            // this phone's code
-            var me = new Rect(24, y, VW - 48, 330);
-            Panel(me, 28);
-            Txt(new Rect(me.x + 24, me.y + 14, me.width - 48, 40), "YOUR SAVE CODE", 24, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Txt(new Rect(me.x + 24, me.y + 54, me.width - 48, 80), CloudCode.Pretty(CloudCode.Code), 60, Color.white, TextAnchor.MiddleLeft, F.Title, 0f);
-            bool online = mq != null && mq.Connected;
-            string st = Prefs.Dirty ? (online ? "Saving..." : "Waiting for the Agora server") : "Saved " + Ago(CloudCode.LastUpload);
-            Txt(new Rect(me.x + 24, me.y + 134, me.width - 48, 36), st, 24, Prefs.Dirty ? Pal.H("FBBF24") : Green, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Txt(new Rect(me.x + 24, me.y + 172, me.width - 48, 80), "Your coins, cars, tuning, looks, awards and progress are backed up on the Agora server automatically. Keep this code private: anyone with it can copy your progress.", 21, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
-            if (Btn(new Rect(me.x + 24, me.yMax - 78, (me.width - 60) * 0.5f, 60), "COPY CODE", Slate, null, 24, true, 18))
-            { GUIUtility.systemCopyBuffer = CloudCode.Pretty(CloudCode.Code); Toast("Code copied"); }
-            if (Btn(new Rect(me.center.x + 6, me.yMax - 78, (me.width - 60) * 0.5f, 60), "SAVE NOW", Green, null, 24, online, 18))
-            { Prefs.Dirty = true; CloudUploadNow(); Toast("Saved"); }
-            y += 350;
-
-            // restore
-            var rr = new Rect(24, y, VW - 48, 420);
-            Panel(rr, 28);
-            Txt(new Rect(rr.x + 24, rr.y + 14, rr.width - 48, 40), "RESTORE FROM ANOTHER PHONE", 24, Muted, TextAnchor.MiddleLeft, F.Bold, 0f);
-            Txt(new Rect(rr.x + 24, rr.y + 52, rr.width - 48, 60), "Type the save code from your old phone. This replaces everything on this phone.", 21, Muted, TextAnchor.UpperLeft, F.Semi, 0f);
-            var ci = new Rect(rr.x + 24, rr.y + 118, rr.width - 260, 70);
-            RR(ci, new Color(1, 1, 1, 0.08f), 14);
-            var cs = new GUIStyle(St(32, TextAnchor.MiddleLeft, F.Bold)) { padding = new RectOffset(16, 16, 0, 0) };
-            cs.normal.textColor = Color.white; cs.focused.textColor = Color.white;
-            cloudEdit = GUI.TextField(ci, cloudEdit, 11, cs).ToUpper();
-            if (cloudEdit.Length == 0) Txt(new Rect(ci.x + 16, ci.y, ci.width, ci.height), "XXXXX-XXXXX", 30, new Color(1, 1, 1, 0.3f), TextAnchor.MiddleLeft, F.Semi, 0f);
-            string code = CloudCode.Clean(cloudEdit);
-            bool ok = code.Length == 10 && code != CloudCode.Code && restoreState != 1;
-            if (Btn(new Rect(rr.xMax - 220, rr.y + 118, 196, 70), restoreState == 1 ? "..." : "FIND", Primary, null, 28, ok, 18)) StartRestore(code);
-
-            var res = new Rect(rr.x + 24, rr.y + 206, rr.width - 48, 190);
-            if (restoreState == 1) Txt(res, "Looking for that save...", 26, Muted, TextAnchor.MiddleCenter, F.Semi, 0f);
-            else if (restoreState == 3) Txt(res, mq != null && mq.state == Mqtt.St.Failed ? "Can't reach the Agora server." : "No save found with that code.", 26, Red, TextAnchor.MiddleCenter, F.Bold, 0f);
-            else if (restoreState == 2)
-            {
-                RR(res, new Color(1, 1, 1, 0.05f), 18);
-                int coins = Prefs.PeekInt(restoreData, "coins"), best = Prefs.PeekInt(restoreData, "best"), km = Prefs.PeekInt(restoreData, "total_m") / 1000;
-                Txt(new Rect(res.x + 20, res.y + 10, res.width - 40, 40), "SAVE FOUND", 26, Green, TextAnchor.MiddleLeft, F.Bold, 0f);
-                Txt(new Rect(res.x + 20, res.y + 50, res.width - 40, 40), coins.ToString("N0") + " coins  ·  best " + best.ToString("N0") + " m  ·  " + km + " km", 24, Color.white, TextAnchor.MiddleLeft, F.Semi, 0f);
-                if (Btn(new Rect(res.x + 20, res.yMax - 82, res.width * 0.5f - 30, 66), "CANCEL", Slate, null, 24, true, 18)) restoreState = 0;
-                if (Btn(new Rect(res.center.x + 10, res.yMax - 82, res.width * 0.5f - 30, 66), "REPLACE", Red, null, 24, true, 18)) ApplyRestore();
-            }
-            Txt(new Rect(40, rr.yMax + 14, VW - 80, 70), "After a restore both phones share the same save. Play on one of them at a time.", 21, Muted, TextAnchor.UpperCenter, F.Semi, 0f);
         }
 
         // ---------- season ----------
