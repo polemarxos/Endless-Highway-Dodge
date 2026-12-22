@@ -335,9 +335,18 @@ namespace Highway
             Header("SETTINGS", () => screen = Screen2.Title);
             var p = new Rect(24, TopInset + 140, VW - 48, 1022);
             Panel(p, 28);
-            float y = p.y + 20, rh = 96;
+            float y = p.y + 20, rh = 88;
             SettingRow(p, ref y, rh, "sound", "Sound", Save.Sound, v => { Save.Sound = v; Sfx.I.ApplySettings(); });
             SettingRow(p, ref y, rh, "car", "Engine sound", Save.Music, v => Save.Music = v);
+            {
+                // engine volume: low / normal / high
+                RowLabel(p, y, rh, "sound", "Engine volume");
+                string[] lv = { "LOW", "NORMAL", "HIGH" };
+                int cur = Mathf.Clamp(EngineSynth.Level, 0, 2);
+                if (Btn(new Rect(p.xMax - 200, y + (rh - 52) * 0.5f, 170, 52), lv[cur], Slate, null, 20, Save.Music, 16)) EngineSynth.Level = (cur + 1) % 3;
+                y += rh;
+                Fill(new Rect(p.x + 24, y, p.width - 48, 2), Line);
+            }
             SettingRow(p, ref y, rh, "vibrate", "Vibration", Save.Vibrate, v => Save.Vibrate = v);
             RowLabel(p, y, rh, "hand", "Steering");
             Save.Steer = Segmented(new Rect(p.xMax - 360, y + 14, 336, rh - 28), new[] { "SWIPE", "TAP", "TILT" }, Save.Steer);
@@ -621,10 +630,10 @@ namespace Highway
             float by = VH - BotInset - 250;
             if (Btn(new Rect(30, by, VW - 60, 120), daily ? "DAILY AGAIN" : raceGhost != null ? "RACE AGAIN" : "DRIVE AGAIN", Primary, "play", 50)) { overT = 0f; if (daily) StartDaily(); else StartRun(false, raceGhost); }
             float bw = (VW - 60 - 16) * 0.5f;
-            if (Btn(new Rect(30, by + 140, bw, 92), "GARAGE", Blue, "car", 32)) { overT = 0f; ClearRun(); screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; }
+            if (Btn(new Rect(30, by + 140, bw, 92), "GARAGE", Blue, "car", 32)) { overT = 0f; GoTitle(); screen = Screen2.Garage; garageTab = 0; previewCar = Save.Car; }
             if (Btn(new Rect(30 + bw + 16, by + 140, bw, 92), cl > 0 ? "MISSIONS" : "MENU", cl > 0 ? Purple : Slate, cl > 0 ? "flag" : "back", 32))
             {
-                overT = 0f; ClearRun();
+                overT = 0f; GoTitle();   // back to your own car (dailies, ghost races and test drives use another)
                 screen = cl > 0 ? Screen2.Missions : Screen2.Title;
             }
         }

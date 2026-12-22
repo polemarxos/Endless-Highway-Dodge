@@ -250,6 +250,9 @@ namespace Highway
             yield return Frames(40);
             yield return Capture(dir, "theme.jpg");
             Cosmetics.Theme = 0; Festival.Force = Fest.None;
+            screen = Screen2.Settings;   // settings with the engine volume row
+            yield return Frames(10);
+            yield return Capture(dir, "settings.jpg");
             // the auto-update bar on the title screen
             GoTitle(); upd = Upd.Ready; updName = "0.9.0";
             yield return Frames(20);

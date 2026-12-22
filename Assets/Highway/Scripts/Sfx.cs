@@ -425,114 +425,31 @@ namespace Highway
         }
     }
 
-    /// <summary>
-    /// Live engine sound. A 4-cylinder firing at rpm/30 Hz drives two resonators (exhaust body and
-    /// intake/induction), plus filtered noise for combustion roughness. RPM comes from road speed
-    /// through a 6-speed gearbox, with a quick dip on each upshift.
-    /// </summary>
+    /// <summary>Live engine sound: the physical model in EngineModel.cs, run on the audio thread.</summary>
     public class EngineSynth : MonoBehaviour
     {
-        public int gear = 1;
         public static volatile bool Muted;
-        volatile float targetRpm = 900f, targetLoad = 0.3f, targetVol;
-        float rpm = 900f, load, vol, phase;
-        float b1x1, b1x2, b1y1, b1y2, b2x1, b2x2, b2y1, b2y2, lpN;
-        uint seed = 12345;
-        int sr = 44100;
-        float shiftT;
+        public int gear => model != null ? model.gear : 1;
+        EngineModel model;
 
-        static readonly float[] Ratio = { 0f, 3.4f, 2.2f, 1.6f, 1.25f, 1.0f, 0.84f };
-        const float FinalDrive = 3.6f, WheelR = 0.33f;
+        /// <summary>Engine volume setting: 0 low, 1 normal, 2 high.</summary>
+        public static int Level { get => Prefs.GetInt("eng_vol", 1); set { Prefs.SetInt("eng_vol", value); Prefs.Save(); } }
+        static readonly float[] LevelVol = { 0.3f, 0.55f, 0.9f };
 
-        // engine character
-        volatile float cyl = 4f, exhaustMul = 2.2f, intakeHz = 520f, rough = 0.12f, idle = 900f, redline = 5800f, uneven, whine;
-        bool electric;
+        void Awake() { model = new EngineModel(AudioSettings.outputSampleRate); }
 
         public void Configure(Engine e)
         {
-            electric = e == Engine.Electric;
-            switch (e)
-            {
-                case Engine.V8: cyl = 8f; exhaustMul = 1.2f; intakeHz = 380f; rough = 0.18f; idle = 750f; redline = 5600f; uneven = 0.35f; break;
-                case Engine.Diesel: cyl = 4f; exhaustMul = 1.6f; intakeHz = 300f; rough = 0.35f; idle = 750f; redline = 4200f; uneven = 0.1f; break;
-                case Engine.Sports: cyl = 6f; exhaustMul = 2.6f; intakeHz = 900f; rough = 0.1f; idle = 1000f; redline = 7800f; uneven = 0.05f; break;
-                case Engine.Electric: cyl = 1f; exhaustMul = 1f; intakeHz = 0f; rough = 0.02f; idle = 0f; redline = 12000f; uneven = 0f; break;
-                default: cyl = 4f; exhaustMul = 2.2f; intakeHz = 520f; rough = 0.12f; idle = 900f; redline = 5800f; uneven = 0f; break;
-            }
+            model.Configure(e == Engine.V8 ? EngineModel.V8 : e == Engine.Diesel ? EngineModel.Diesel : e == Engine.Sports ? EngineModel.Sports : e == Engine.Electric ? EngineModel.Electric : EngineModel.Four);
         }
-
-        void Awake() { sr = AudioSettings.outputSampleRate; }
 
         public void SetState(bool on, float speed, bool nitro, float throttle)
         {
-            // pick the gear like an automatic: shift up near 5800 rpm, down below 2200
-            float wheelRpm = speed / (2f * Mathf.PI * WheelR) * 60f;
-            float r = wheelRpm * Ratio[gear] * FinalDrive;
-            if (electric) { gear = 1; targetRpm = wheelRpm * 9f; targetLoad = throttle; targetVol = on ? 0.5f : 0f; return; }
-            if (r > redline && gear < 6) { gear++; shiftT = 0.18f; }
-            else if (r < redline * 0.38f && gear > 1) gear--;
-            r = wheelRpm * Ratio[gear] * FinalDrive;
-            if (shiftT > 0f) { shiftT -= Time.deltaTime; r *= 0.88f; }
-            targetRpm = Mathf.Clamp(Mathf.Max(r, idle), idle, redline * 1.25f) * (nitro ? 1.06f : 1f);
-            targetLoad = shiftT > 0f ? 0.1f : Mathf.Clamp01(throttle * (nitro ? 1f : 0.75f));
-            targetVol = on ? 0.55f : 0f;
-            if (speed < 0.5f) gear = 1;
+            model.on = on; model.targetSpeed = speed; model.nitro = nitro; model.throttle = throttle;
+            model.volume = LevelVol[Mathf.Clamp(Level, 0, 2)];
+            model.muted = Muted;
         }
 
-        float Rand() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 8388608f - 1f; }
-
-        float ePhase, ePhase2, cycle;
-
-        void OnAudioFilterRead(float[] data, int channels)
-        {
-            float tr = targetRpm, tl = targetLoad, tv = targetVol;
-            float dt = 1f / sr;
-            for (int i = 0; i < data.Length; i += channels)
-            {
-                rpm += (tr - rpm) * 0.0009f;
-                load += (tl - load) * 0.0006f;
-                vol += (tv - vol) * 0.0003f;
-                float s;
-                if (electric)
-                {
-                    // inverter whine: two tones tied to motor speed, plus a soft hum
-                    float f1 = 80f + rpm * 0.12f, f2 = f1 * 2.5f;
-                    ePhase += f1 * dt; ePhase2 += f2 * dt;
-                    if (ePhase > 1f) ePhase -= 1f; if (ePhase2 > 1f) ePhase2 -= 1f;
-                    lpN += (Rand() - lpN) * 0.05f;
-                    s = Mathf.Sin(ePhase * 6.2831853f) * 0.25f + Mathf.Sin(ePhase2 * 6.2831853f) * 0.12f * (0.5f + load) + lpN * 0.2f;
-                }
-                else
-                {
-                    float fire = rpm / 120f * cyl;             // firing frequency for a 4-stroke engine
-                    phase += fire * dt;
-                    if (phase >= 1f) { phase -= 1f; cycle = (cycle + 1f) % cyl; }
-                    // V8 burble: alternate firings are uneven in strength
-                    float amp = 1f + (cycle % 2f < 1f ? uneven : -uneven) + Rand() * 0.06f;
-                    float pulse = Mathf.Exp(-phase * 9f) * amp;
-                    lpN += (Rand() - lpN) * 0.25f;
-                    float exc = pulse + lpN * (rough + load * 0.25f);
-                    float y1 = BP(exc, fire * exhaustMul + 60f, 3.5f, ref b1x1, ref b1x2, ref b1y1, ref b1y2);
-                    float y2 = BP(exc, intakeHz + rpm * 0.08f, 5f, ref b2x1, ref b2x2, ref b2y1, ref b2y2);
-                    s = y1 * (0.9f + load * 0.4f) + y2 * (0.25f + load * 0.5f) + pulse * 0.12f;
-                }
-                s = s / (1f + Mathf.Abs(s) * 0.6f); // gentle saturation
-                s *= vol;
-                if (Muted) s = 0f;
-                for (int c = 0; c < channels; c++) data[i + c] += s;
-            }
-        }
-
-        float BP(float x, float f, float q, ref float x1, ref float x2, ref float y1, ref float y2)
-        {
-            float w = 2f * Mathf.PI * Mathf.Min(f, sr * 0.45f) / sr;
-            float alpha = Mathf.Sin(w) / (2f * q);
-            float cw = Mathf.Cos(w);
-            float a0 = 1f + alpha;
-            float b0 = alpha / a0, b2 = -alpha / a0, a1 = -2f * cw / a0, a2 = (1f - alpha) / a0;
-            float y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2;
-            x2 = x1; x1 = x; y2 = y1; y1 = y;
-            return y * 2.2f;
-        }
+        void OnAudioFilterRead(float[] data, int channels) { if (model != null) model.Render(data, channels); }
     }
 }
