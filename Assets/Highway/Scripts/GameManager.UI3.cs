@@ -20,6 +20,34 @@ namespace Highway
             }
         }
         bool mapCentre = true;
+        Texture2D tBand;
+
+        /// <summary>Sandstorm: thick, almost solid walls of dust drifting across the view. The gaps between them
+        /// (and the bottom of the screen, around your car) stay clear enough to see where you are going.</summary>
+        void DustBands(float k)
+        {
+            if (tBand == null)
+            {
+                tBand = new Texture2D(1, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < 64; y++) { float a = Mathf.Pow(Mathf.Sin(Mathf.PI * (y + 0.5f) / 64f), 0.7f); tBand.SetPixel(0, y, new Color(1, 1, 1, a)); }
+                tBand.Apply();
+            }
+            float t = Time.time;
+            for (int i = 0; i < 6; i++)
+            {
+                float h = 150f + (i % 3) * 70f;
+                float cy = VH * (0.12f + 0.5f * Mathf.Repeat(i * 0.37f + t * (0.025f + 0.012f * (i % 3)), 1f));
+                float a = (0.7f + 0.15f * Mathf.Sin(t * 0.7f + i * 2.1f)) * k;
+                Color col = Color.Lerp(new Color(0.78f, 0.6f, 0.38f), new Color(0.62f, 0.45f, 0.27f), (i % 2) * 0.6f);
+                // three overlapping puffs make the band lumpy and moving, not a flat stripe
+                for (int p = 0; p < 3; p++)
+                {
+                    float ox = Mathf.Repeat(t * (40f + p * 25f) * (i % 2 == 0 ? 1 : -1) + p * 330f + i * 170f, VW * 1.6f) - VW * 0.8f;
+                    float hh = h * (0.75f + 0.25f * p);
+                    GUI.DrawTexture(new Rect(ox - VW * 0.4f, cy - hh * 0.5f, VW * 1.8f, hh), tBand, ScaleMode.StretchToFill, true, 0, new Color(col.r, col.g, col.b, a * (p == 0 ? 1f : 0.55f)), 0, 0);
+                }
+            }
+        }
         bool friendsOnly;
 
         // ---------- leaderboards ----------
@@ -223,14 +251,17 @@ namespace Highway
             if (chase && bustT > 0.05f)
             {
                 var r = new Rect(VW * 0.5f - 150, top + 306, 300, 22);
-                Bar(r, bustT / 3f, Red, new Color(0, 0, 0, 0.5f));
-                Txt(new Rect(r.x, r.yMax + 2, r.width, 28), "GET AWAY FROM THE POLICE!", 20, Color.white, TextAnchor.MiddleCenter, F.Bold, 0.5f);
+                bool flashOn = Mathf.Repeat(Time.time * 4f, 1f) < 0.5f;
+                RR(new Rect(r.x - 6, r.y - 6, r.width + 12, r.height + 12), new Color(0, 0, 0, 0.55f), 14);
+                Bar(r, bustT / 3f, bustT > 2f && flashOn ? Color.white : Red, new Color(0.3f, 0, 0, 0.6f));
+                Txt(new Rect(r.x - 40, r.yMax + 4, r.width + 80, 30), "POLICE ON YOUR BUMPER!  BUSTED IN " + Mathf.Max(0f, 3f - bustT).ToString("0.0") + " S", 20, Color.white, TextAnchor.MiddleCenter, F.Bold, 0.6f);
             }
 
             // sandstorm dust streaks and lightning flash
             if (Visuals.I.dustK > 0.05f && Event.current.type == EventType.Repaint)
             {
                 float k = Visuals.I.dustK;
+                DustBands(k);
                 for (int i = 0; i < 40; i++)
                 {
                     float sp = 900f + (i * 137 % 500);

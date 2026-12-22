@@ -627,6 +627,13 @@ namespace Highway
                 player.transform.position = new Vector3(px, 0, 0);
                 player.transform.rotation = Quaternion.Euler(pitch, yaw, tiltZ);
             }
+            else if (endReason == "Busted by the police")
+            {
+                // pulled over: the car slows to a stop, no crash
+                crashT += dt;
+                speed = Mathf.MoveTowards(speed, 0f, dt * 14f);
+                if (crashT > 2.2f) EndRun();
+            }
             else
             {
                 // slow-motion crash: real seconds drive the timeline, game time runs slow

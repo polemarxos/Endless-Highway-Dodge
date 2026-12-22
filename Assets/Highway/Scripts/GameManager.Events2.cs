@@ -16,6 +16,7 @@ namespace Highway
 
         // police chase
         readonly List<Car> cops = new List<Car>();
+        Wx shotWeather = Wx.None;
         bool chase; float chaseT, bustT; int runEscapes, runBusted, runPits, runTwoWay;
 
         // route chosen at a fork: +1 risky, -1 safe, 0 none
@@ -310,15 +311,30 @@ namespace Highway
             if (bustT > 3f) Busted();
         }
 
+        /// <summary>Caught: the run is over, unless a shield or the car's toughness gets you away once.</summary>
         void Busted()
         {
             chase = false; bustT = 0f;
-            runBusted++;
-            int fine = Mathf.RoundToInt(coinsRun * 0.3f);
-            coinsRun -= fine;
-            ShowEvent("BUSTED!  FINE: " + fine + " COINS", 3f);
-            Sfx.I.Play("siren", 0.8f);
             foreach (var c in cops) c.police = false;
+            if (shieldT > 0f)
+            {
+                shieldT = 0f; graceT = 1.2f; runShieldSaves++;
+                Sfx.I.Play("shield");
+                ShowEvent("SHIELD! YOU SLIPPED AWAY FROM THE POLICE", 3f);
+                return;
+            }
+            if (savesUsed < CurCar.saves)
+            {
+                savesUsed++; graceT = 1.5f;
+                ShowEvent("TOUGH AS NAILS! THE POLICE LET YOU GO", 3f);
+                return;
+            }
+            runBusted++;
+            Sfx.I.Play("siren", 0.8f);
+            ShowEvent("BUSTED!", 3f);
+            endReason = "Busted by the police";
+            crashed = true; crashT = 0f;
+            Haptics.Pulse(200);
         }
 
         // ---------- weather extremes ----------
@@ -342,7 +358,15 @@ namespace Highway
 
         void UpdateWeatherEvents(float dt)
         {
-            if (shots) return; // screenshots: clear weather
+            if (shots)
+            {
+                // screenshots: clear weather unless a shot asks for one
+                weather = shotWeather;
+                Visuals.I.fogK = weather == Wx.Fog ? 1f : 0f;
+                Visuals.I.denseK = weather == Wx.Fog ? 1f : 0f;
+                Visuals.I.dustK = weather == Wx.Sandstorm ? 1f : 0f;
+                return;
+            }
             var b = world.BiomeAt(0f);
             if (weather == Wx.None && dist > nextWeather)
             {
@@ -372,6 +396,7 @@ namespace Highway
             float dustT = weather == Wx.Sandstorm ? 1f : 0f;
             Visuals.I.fogK = Mathf.MoveTowards(Visuals.I.fogK, fogT, dt * 0.35f);
             Visuals.I.dustK = Mathf.MoveTowards(Visuals.I.dustK, dustT, dt * 0.35f);
+            Visuals.I.denseK = Mathf.MoveTowards(Visuals.I.denseK, weather == Wx.Fog ? 1f : 0f, dt * 0.35f);   // thick fog: about 10 m clear
 
             // black ice patches in random lanes
             if (weather == Wx.Ice && dist > nextIce && dist + SpawnZ < wxEnd)

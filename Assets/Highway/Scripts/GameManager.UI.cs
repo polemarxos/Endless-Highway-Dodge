@@ -584,8 +584,9 @@ namespace Highway
             Fill(new Rect(0, 0, VW, VH), new Color(0.02f, 0.03f, 0.05f, 0.6f));
             float top = TopInset + 70;
             bool crash = endReason == "Crashed";
-            Color rc = crash ? Red : endReason == "Out of fuel" ? Pal.H("FB923C") : Muted;
-            Pill(new Rect(VW * 0.5f - 160, top, 320, 60), new Color(rc.r, rc.g, rc.b, 0.2f), crash ? "car" : "fuel", rc, endReason.ToUpper(), 28, rc);
+            bool bust = endReason == "Busted by the police";
+            Color rc = crash ? Red : bust ? Pal.H("60A5FA") : endReason == "Out of fuel" ? Pal.H("FB923C") : Muted;
+            Pill(new Rect(VW * 0.5f - 190, top, 380, 60), new Color(rc.r, rc.g, rc.b, 0.2f), crash ? "car" : bust ? "shield" : "fuel", rc, endReason.ToUpper(), 28, rc);
             float k = Mathf.SmoothStep(0, 1, Mathf.Clamp01(overT * 1.5f));
             Txt(new Rect(0, top + 76, VW, 130), Mathf.RoundToInt(dist * k).ToString("N0"), 118, Color.white, TextAnchor.MiddleCenter, F.Title, 0.6f);
             Txt(new Rect(0, top + 196, VW, 40), raceGhost != null ? (dist > raceGhost.dist ? "METRES  ·  YOU BEAT " + raceGhost.name.ToUpper() + "'S GHOST" : "METRES  ·  GHOST " + raceGhost.name.ToUpper() + " WON (" + raceGhost.dist.ToString("N0") + " m)") : "METRES", 26, raceGhost != null && dist > raceGhost.dist ? Green : Muted, TextAnchor.MiddleCenter, F.Bold, 0f);
