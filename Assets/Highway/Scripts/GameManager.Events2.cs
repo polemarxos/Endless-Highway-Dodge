@@ -66,7 +66,7 @@ namespace Highway
 
         void ScheduleEvents(float dt)
         {
-            if (shots || tutStep >= 0) return; // store screenshots and the tutorial: a plain drive
+            if (shots || tutStep >= 0) { if (shots) UpdateWeatherEvents(dt); return; } // store screenshots and the tutorial: a plain drive
             UpdateRival();
             UpdateToll();
             // finish the active event
