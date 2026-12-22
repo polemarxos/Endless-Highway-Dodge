@@ -231,6 +231,8 @@ namespace Highway
             Color fogCol = Color.Lerp(Color.Lerp(hor, Pal.H("B8BEC4") * Mathf.Lerp(0.3f, 1f, dl), fogK), dust, dustK);
             hor = Color.Lerp(hor, fogCol, Mathf.Max(fogK, dustK) * 0.8f);
             top = Color.Lerp(top, fogCol, Mathf.Max(fogK * 0.6f, dustK * 0.85f));
+            float thick = Mathf.Max(denseK, dustK);   // thick fog / sandstorm: the sky is one wall of fog
+            hor = Color.Lerp(hor, fogCol, thick); top = Color.Lerp(top, fogCol, thick);
             if (flash > 0f) { hor = Color.Lerp(hor, Color.white, flash * 0.6f); top = Color.Lerp(top, Pal.H("D6DEFF"), flash * 0.7f); }
             if (sky != null) { sky.SetColor("_Top", top); sky.SetColor("_Horizon", hor); }
             cam.backgroundColor = hor;
@@ -254,7 +256,7 @@ namespace Highway
             far.SetColor("_Tint", cur.hills * 1.6f);
             Shader.SetGlobalFloat("_HW_Light", Mathf.Lerp(0.15f, 1f, dl));
             far.SetColor("_Haze", hor);
-            far.SetFloat("_K", Mathf.Lerp(0.55f, 0.9f, rain));
+            far.SetFloat("_K", Mathf.Lerp(Mathf.Lerp(0.55f, 0.9f, rain), 1f, Mathf.Max(thick, fogK * 0.7f)));
             if (post != null) post.night = 1f - dl;
         }
 
