@@ -109,6 +109,22 @@ namespace Highway.EditorTools
                 AssetDatabase.Refresh();
             }
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            KeepFogShaders();
+        }
+
+        /// <summary>The game switches fog on from code, so the scene has none and Unity would strip the
+        /// fog shader variants. Keep linear fog so fog and sandstorms really hide the road ahead.</summary>
+        static void KeepFogShaders()
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if (assets == null || assets.Length == 0) return;
+            var so = new SerializedObject(assets[0]);
+            var strip = so.FindProperty("m_FogStripping");
+            var lin = so.FindProperty("m_FogKeepLinear");
+            if (strip == null || lin == null) { Debug.LogWarning("Fog stripping settings not found"); return; }
+            strip.intValue = 1; lin.boolValue = true;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>Entry point for CI: -executeMethod Highway.EditorTools.HighwayBuild.BuildAndroid</summary>

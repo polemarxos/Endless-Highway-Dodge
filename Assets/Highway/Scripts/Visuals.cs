@@ -180,7 +180,7 @@ namespace Highway
             new Look { hor = Pal.H("D9B8E8"), top = Pal.H("B9A8DA"), hills = Pal.H("8B7BA0"), warm = 0.2f, dl = 0.42f, dlW = 0.8f },        // End of the Road: dusk
         };
         Look cur = Looks[0];
-        public float tunnel, fogK, dustK, flash, fogBoost;
+        public float tunnel, fogK, dustK, flash, fogBoost, denseK;
 
         public void SetRegion(Region rg, float dt)
         {
@@ -231,6 +231,8 @@ namespace Highway
             Color fogCol = Color.Lerp(Color.Lerp(hor, Pal.H("B8BEC4") * Mathf.Lerp(0.3f, 1f, dl), fogK), dust, dustK);
             hor = Color.Lerp(hor, fogCol, Mathf.Max(fogK, dustK) * 0.8f);
             top = Color.Lerp(top, fogCol, Mathf.Max(fogK * 0.6f, dustK * 0.85f));
+            float thick = Mathf.Max(denseK, dustK);   // thick fog / sandstorm: the sky is one wall of fog
+            hor = Color.Lerp(hor, fogCol, thick); top = Color.Lerp(top, fogCol, thick);
             if (flash > 0f) { hor = Color.Lerp(hor, Color.white, flash * 0.6f); top = Color.Lerp(top, Pal.H("D6DEFF"), flash * 0.7f); }
             if (sky != null) { sky.SetColor("_Top", top); sky.SetColor("_Horizon", hor); }
             cam.backgroundColor = hor;
@@ -239,6 +241,12 @@ namespace Highway
             // clear days see far (cars appear 240 m ahead); heavy weather closes in, and wild-weather dailies more so
             RenderSettings.fogStartDistance = Mathf.Lerp(Mathf.Lerp(140f, 50f, rain), Mathf.Lerp(4f, 1f, fogBoost), heavy);
             RenderSettings.fogEndDistance = Mathf.Lerp(Mathf.Lerp(330f, 190f, rain), Mathf.Lerp(62f, 36f, fogBoost), heavy);
+            // thick fog: clear for about 10 m, gone by ~26 m
+            RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, 1f, denseK);
+            RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, 26f, denseK);
+            // sandstorm: the road ahead fades out by ~45 m
+            RenderSettings.fogStartDistance = Mathf.Lerp(RenderSettings.fogStartDistance, 1f, dustK);
+            RenderSettings.fogEndDistance = Mathf.Lerp(RenderSettings.fogEndDistance, 45f, dustK);
             sun.intensity += flash * 2.5f;
             float amb = 1f + tunnel * 1.1f; // tunnel surfaces are dark; inside, the tunnel lighting lifts them so you can see
             RenderSettings.ambientSkyColor = Color.Lerp(top, hor, 0.4f) * Mathf.Lerp(0.55f, 1.05f, dl) * amb;
@@ -248,7 +256,8 @@ namespace Highway
             far.SetColor("_Tint", cur.hills * 1.6f);
             Shader.SetGlobalFloat("_HW_Light", Mathf.Lerp(0.15f, 1f, dl));
             far.SetColor("_Haze", hor);
-            far.SetFloat("_K", Mathf.Lerp(0.55f, 0.9f, rain));
+            far.SetFloat("_Thick", thick);   // distant hills vanish in thick fog and sandstorms
+            far.SetFloat("_K", Mathf.Lerp(Mathf.Lerp(0.55f, 0.9f, rain), 1f, Mathf.Max(thick, fogK * 0.7f)));
             if (post != null) post.night = 1f - dl;
         }
 

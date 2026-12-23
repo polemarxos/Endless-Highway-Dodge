@@ -23,7 +23,7 @@ Current version: **0.8.6** (see `changelog.json`). Published in the **Agora** ap
 - Daily challenge: same road, car and rule for everyone, a goal to reach in one run (200 coins), the leader's ghost to race, and coins for yesterday's top 10.
 - Seasonal events: Christmas, Orthodox Easter, Valentine's Day, Halloween, Chinese New Year and summer decorate the road. Each has a 25-item track (one item every 2 km driven during the event): paints, liveries, rims, underglow, trails, roof toppers, plates, horns and a title theme.
 - Road events: rival racer, toll plazas, speed cameras and police chases, forks, pit stops, roadworks, ambulances from behind (a small rear-view panel appears at the top right).
-- Ghost races against anyone's best run, online leaderboards (today and all time), friends by code, cloud save.
+- Ghost races against anyone's best run, online leaderboards (today and all time), friends by code, and cloud save with an account (name + password; the save is encrypted on the phone before upload).
 - Garage: 10 cars (Rookie to Apex, plus the Legend), upgrades, tuning, test drives. Car levels: +2% coins per level, signature paint at 5, chrome rims and 1,000 coins at 10 (tap LV to see all levels).
 - LOOKS: paint, wheels, body (spoilers, liveries, roof toppers), lights (underglow, trails) and extras (plate, horn, title theme). Tap anything you don't own to try it on first.
 - Missions, 46 awards, a free monthly season pass and a daily reward.
@@ -59,6 +59,7 @@ Every build also runs a second job: a Linux desktop build (`HighwayBuild.BuildLi
 Assets/Highway/Scripts/
   GameManager.cs           run flow: driving, traffic rows, pickups, power-ups, near misses, fuel, crashes, camera
   GameManager.UI*.cs       UI kit, HUD, title, garage, ranks, map, season, friends, cloud save, tuning
+  GameManager.Account.cs   cloud save accounts: create / sign in, sealed (AES + HMAC) saves
   GameManager.Looks.cs     LOOKS sections and try-on
   GameManager.Season.cs    seasonal events screen and title banner
   GameManager.Levels.cs    car level card
