@@ -29,6 +29,7 @@ namespace Highway
             Festival.SetWorld(true);
             world.ResetRoad(Random.Range(1, 100000), Trip.Mine);
             Visuals.I.SnapRegion(world.RegionAt(0f));
+            if (VideoStart()) return;   // "-video <folder>": trailer footage (GameManager.Video.cs)
             string dir = ShotsDir();
             if (dir == null) { StartCoroutine(UpdateCheck()); return; }
             shots = true;
