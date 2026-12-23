@@ -110,6 +110,7 @@ namespace Highway
         IEnumerator VideoTour()
         {
             Save.Sound = true;
+            Save.Music = false;   // the "Engine sound" switch: the trailer keeps traffic, wind and weather, music is added in the edit
             Sfx.I.ApplySettings();
             Save.Own(3); Save.Car = 3;
             Looks.Set(3, "livery", 1);
